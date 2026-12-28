@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_move_view_form_hadir" model="ir.ui.view">
+        <field name="name">account.move.form.hadir</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_hadir_send" type="object" groups="hadir_chat.group_hadir_send" string="WhatsApp" icon="fa-whatsapp" class="oe_stat_button"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
