@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="cron_hadir_heartbeat" model="ir.cron">
+        <field name="name">Hadir Chat: heartbeat, members and key rotation</field>
+        <field name="model_id" ref="model_hadir_pairing"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_heartbeat()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
+</odoo>

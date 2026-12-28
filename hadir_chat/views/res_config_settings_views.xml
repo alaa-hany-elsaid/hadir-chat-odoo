@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_hadir" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.hadir</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('settings')]" position="inside">
+                <div class="app_settings_block" data-string="Hadir Chat" string="Hadir Chat" data-key="hadir_chat">
+                    <h2>Hadir Chat</h2>
+                    <div class="row mt16 o_settings_container">
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">Pair with Hadir Chat</span>
+                                <div class="text-muted">Paste the HOP-… code from Hadir Chat. The module makes the «حاضر AI» (read only) and Hadir automation users and their keys, then links your employees by email. Only employees who turn on «Use Hadir Chat with my Odoo access» in their own preferences get a key.</div>
+                                <field name="hadir_paired" invisible="1"/>
+                                <field name="hadir_pairing_code" placeholder="HOP-XXXXXXXX" attrs="{'invisible': [('hadir_paired', '=', True)]}"/>
+                                <button name="action_hadir_pair" type="object" string="Pair" class="btn-primary" attrs="{'invisible': [('hadir_paired', '=', True)]}"/>
+                                <button name="action_hadir_sync_members" type="object" string="Link every employee to Hadir" class="btn-link" attrs="{'invisible': [('hadir_paired', '=', False)]}"/>
+                                <button name="action_hadir_unpair" type="object" string="Disconnect" class="btn-link text-danger" attrs="{'invisible': [('hadir_paired', '=', False)]}"/>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">API key</span>
+                                <div class="text-muted">A Hadir Chat API key with the messaging scope, and its signing secret.</div>
+                                <field name="hadir_api_key" password="True"/>
+                                <field name="hadir_signing_secret" password="True"/>
+                                <button name="action_hadir_test_connection" type="object" string="Test connection" class="btn-link"/>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">WhatsApp inbox</span>
+                                <field name="hadir_default_inbox_id"/>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_left_pane"><field name="hadir_sync_contacts"/></div>
+                            <div class="o_setting_right_pane"><span class="o_form_label">Send new and changed customers to Hadir Chat</span></div>
+                        </div>
+                    </div>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>
