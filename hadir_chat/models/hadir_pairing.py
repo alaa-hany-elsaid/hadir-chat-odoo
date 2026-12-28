@@ -1,0 +1,412 @@
+# -*- coding: utf-8 -*-
+"""Pairing with Hadir Chat and everything that follows it.
+
+One pairing per database. Parameters (ir.config_parameter, system only):
+  hadir_chat.pairing_id, hadir_chat.pairing_secret, hadir_chat.events_url,
+  hadir_chat.ai_user_id, hadir_chat.bot_user_id, hadir_chat.contact_retry
+
+Security: every method here starts with an underscore, so no Odoo user
+can call it remotely; pairing, disconnecting and pushing employees also check for a system
+administrator inside. Hadir runs only at its own https address (or the test address in the
+server's configuration file, `hadir_chat_engine_url`), never one given as an argument. Employee
+keys only for employees who opted in themselves. Keys are revoked whatever Hadir answers, on
+disconnect and on uninstall.
+"""
+import logging
+from datetime import timedelta
+
+from odoo import _, api, fields, models, release
+from odoo.exceptions import AccessError, UserError
+from odoo.tools import config
+
+from .hadir_client import HINT_TIMEOUT, HadirError, PairedClient, hadir_base, pair
+
+_logger = logging.getLogger(__name__)
+
+KEY_DAYS = 90            # Odoo keys last at most three months
+ROTATE_BEFORE = 7        # mint a new key 7 days before expiry, or at 80 % of its life
+MEMBERS_PER_CALL = 500
+EVENTS_PER_CALL = 100
+AI_LOGIN = 'hadir.ai'
+BOT_LOGIN = 'hadir.bot'
+
+
+class HadirMemberKey(models.Model):
+    """The API key the module minted for one Odoo user and pushed to Hadir Chat."""
+
+    _name = 'hadir.member.key'
+    _description = 'Hadir Chat key of one Odoo user'
+
+    user_id = fields.Many2one('res.users', required=True, ondelete='cascade', index=True)
+    role = fields.Selection([('member', 'Employee'), ('ai', 'Hadir AI (read only)'), ('automation', 'Hadir automation')], required=True, default='member')
+    apikey_id = fields.Integer(help='res.users.apikeys id, revoked when replaced')
+    expires_at = fields.Datetime(required=True)
+    status = fields.Selection([('stored', 'Stored in Hadir'), ('not_linked', 'Not linked in Hadir'), ('pending', 'Pending')], default='pending')
+
+
+def engine_url():
+    return hadir_base(None, config.get('hadir_chat_engine_url'))
+
+
+class HadirPairing(models.AbstractModel):
+    _name = 'hadir.pairing'
+    _description = 'Hadir Chat pairing'
+
+    @api.model
+    def _check_admin(self):
+        # Cron (root) and the signed engine call run as superuser; a person must be a system administrator.
+        if not (self.env.su or self.env.user._is_superuser() or self.env.user.has_group('base.group_system')):
+            raise AccessError(_('Only an administrator can manage the Hadir Chat pairing.'))
+
+    # ---------------------------------------------------------------- state
+    @api.model
+    def _param(self, key, default=None):
+        return self.env['ir.config_parameter'].sudo().get_param(f'hadir_chat.{key}', default)
+
+    @api.model
+    def _set(self, key, value):
+        self.env['ir.config_parameter'].sudo().set_param(f'hadir_chat.{key}', value or False)
+
+    @api.model
+    def _client(self):
+        return PairedClient(engine_url(), self._param('pairing_id'), self._param('pairing_secret'))
+
+    @api.model
+    def _is_paired(self):
+        return bool(self._param('pairing_id') and self._param('pairing_secret'))
+
+    # ---------------------------------------------------------------- facts sent
+    @api.model
+    def _installed_modules(self):
+        return self.env['ir.module.module'].sudo().search([('state', '=', 'installed')]).mapped('name')
+
+    @api.model
+    def _module_version(self):
+        mod = self.env['ir.module.module'].sudo().search([('name', '=', 'hadir_chat')], limit=1)
+        return mod.latest_version or mod.installed_version or ''
+
+    @api.model
+    def _mcp(self):
+        base = self.env['ir.config_parameter'].sudo().get_param('web.base.url', '').rstrip('/')
+        return {'url': f'{base}/hadir/mcp', 'protocol': '2025-06-18'} if base else None
+
+    # ---------------------------------------------------------------- technical users
+    @api.model
+    def _technical_user(self, login, name, groups, param):
+        """The module's own user, recorded by id. A login the module did not create (someone
+        registered `hadir.ai` first, say) is refused, never taken over."""
+        Users = self.env['res.users'].sudo().with_context(no_reset_password=True, active_test=False)
+        group_ids = [g.id for g in groups if g]
+        # Odoo 19 renamed res.users.groups_id to group_ids.
+        field = 'group_ids' if 'group_ids' in Users._fields else 'groups_id'
+        known = Users.browse(int(self._param(param) or 0)).exists()
+        taken = Users.search([('login', '=', login)], limit=1)
+        if taken and taken != known:
+            raise UserError(_('An Odoo user with the login %s already exists and was not made by this module. '
+                              'Rename or remove it, then pair again.', login))
+        if known:
+            known.write({field: [(6, 0, group_ids)], 'active': True})
+            return known
+        user = Users.create({'login': login, 'name': name, field: [(6, 0, group_ids)]})
+        self._set(param, str(user.id))
+        return user
+
+    @api.model
+    def _ai_user(self):
+        # A portal-type user with «Hadir AI: read only» only: read ACLs and record rules on the
+        # the listed models, customer invoices only, no internal user rights.
+        ref = self.env.ref
+        return self._technical_user(AI_LOGIN, 'حاضر AI', [ref('base.group_portal'), ref('hadir_chat.group_hadir_ai_read')], 'ai_user_id')
+
+    @api.model
+    def _bot_user(self):
+        ref = self.env.ref
+        groups = [ref('base.group_user')]
+        for xmlid in ('sales_team.group_sale_salesman_all_leads', 'stock.group_stock_user', 'account.group_account_invoice'):
+            groups.append(ref(xmlid, raise_if_not_found=False))
+        return self._technical_user(BOT_LOGIN, 'Hadir Chat', groups, 'bot_user_id')
+
+    @api.model
+    def _technical_ids(self):
+        return [int(self._param(p) or 0) for p in ('ai_user_id', 'bot_user_id')]
+
+    # ---------------------------------------------------------------- keys
+    @api.model
+    def _mint(self, user, role):
+        """A new rpc key for `user`; returns (key, expires_at, apikey_id). Odoo 18 signature."""
+        expires = fields.Datetime.now() + timedelta(days=KEY_DAYS)
+        Keys = self.env['res.users.apikeys'].with_user(user).sudo()
+        if int(release.major_version.split('.')[0]) >= 17:
+            key = Keys._generate('rpc', f'Hadir Chat ({role})', expires)
+        else:
+            # Odoo 16 keys have no expiry; the module still renews them on the same schedule.
+            key = Keys._generate('rpc', f'Hadir Chat ({role})')
+        apikey = self.env['res.users.apikeys'].sudo().search([('user_id', '=', user.id)], order='id desc', limit=1)
+        return key, expires, apikey.id
+
+    @api.model
+    def _revoke(self, apikey_id):
+        if apikey_id:
+            apikey = self.env['res.users.apikeys'].sudo().browse(apikey_id).exists()
+            if apikey:
+                apikey._remove()
+
+    @api.model
+    def _due(self, record):
+        if not record or not record.expires_at:
+            return True
+        life_left = record.expires_at - fields.Datetime.now()
+        return life_left <= timedelta(days=ROTATE_BEFORE) or life_left <= timedelta(days=KEY_DAYS * 0.2)
+
+    # ---------------------------------------------------------------- pairing
+    @api.model
+    def _action_pair(self, code):
+        self._check_admin()
+        code = (code or '').strip().upper()
+        if not code.startswith('HOP-'):
+            raise UserError(_('Paste the pairing code from Hadir Chat («الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر»).'))
+        base = engine_url()
+        ai, bot = self._ai_user(), self._bot_user()
+        ai_key, ai_exp, ai_id = self._mint(ai, 'ai')
+        bot_key, bot_exp, bot_id = self._mint(bot, 'automation')
+        company = self.env.company
+        payload = {
+            'code': code,
+            'base_url': self.env['ir.config_parameter'].sudo().get_param('web.base.url', ''),
+            'database': self.env.cr.dbname,
+            'version': release.major_version,
+            'module_version': self._module_version(),
+            'modules': self._installed_modules(),
+            'company': {'name': company.name, 'currency': company.currency_id.name},
+            'credentials': {
+                'ai': {'login': ai.login, 'key': ai_key, 'expires_at': ai_exp.isoformat() + 'Z'},
+                'automation': {'login': bot.login, 'key': bot_key, 'expires_at': bot_exp.isoformat() + 'Z'},
+            },
+        }
+        if self._mcp():
+            payload['mcp'] = self._mcp()
+        try:
+            answer = pair(base, payload)
+        except HadirError as e:
+            self._revoke(ai_id)
+            self._revoke(bot_id)
+            messages = {'code_invalid': _('The code is unknown, expired or already used. Make a new one in Hadir Chat.'),
+                        'not_available': _('Odoo is not available on this Hadir Chat workspace yet.'),
+                        'credentials_refused': _('Hadir Chat could not sign in with the keys this module made.')}
+            raise UserError(messages.get(e.code, _('Hadir Chat refused the pairing: %s', e))) from None
+        old = [self._param('pairing_id')]
+        self._set('pairing_id', answer.get('pairing_id'))
+        self._set('pairing_secret', answer.get('secret'))
+        self._set('events_url', answer.get('events_url'))
+        Store = self.env['hadir.member.key'].sudo()
+        for user, role, key_id, exp in ((ai, 'ai', ai_id, ai_exp), (bot, 'automation', bot_id, bot_exp)):
+            for prev in Store.search([('role', '=', role)]):
+                self._revoke(prev.apikey_id)
+                prev.unlink()
+            Store.create({'user_id': user.id, 'role': role, 'apikey_id': key_id, 'expires_at': exp, 'status': 'stored'})
+        _logger.info('Hadir Chat paired (replaces %s)', old[0] or 'nothing')
+        self._push_members(first=True)
+        return answer.get('account') or {}
+
+    @api.model
+    def _action_unpair(self):
+        self._check_admin()
+        try:
+            if self._is_paired():
+                self._client().request('DELETE', '/api/v1/hadir/odoo/pair')
+        except HadirError as e:
+            _logger.warning('Hadir Chat unpair answered %s; forgetting the pairing here anyway', e)
+        finally:
+            # Whatever Hadir answered: every key this module made goes.
+            self._revoke_all()
+            for key in ('pairing_id', 'pairing_secret', 'events_url'):
+                self._set(key, False)
+
+    @api.model
+    def _revoke_all(self):
+        Store = self.env['hadir.member.key'].sudo()
+        for rec in Store.search([]):
+            self._revoke(rec.apikey_id)
+        Store.search([]).unlink()
+        # Keys from an earlier install or a lost record, by the name the module gives them.
+        self.env['res.users.apikeys'].sudo().search([('name', '=like', 'Hadir Chat (%')])._remove()
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        Users.browse([i for i in self._technical_ids() if i]).exists().write({'active': False})
+
+    # ---------------------------------------------------------------- members
+    @api.model
+    def _member_row(self, user):
+        return {'external_user_id': user.id, 'login': user.login, 'email': user.email or (user.login if '@' in (user.login or '') else ''),
+                'name': user.name, 'active': bool(user.active), 'internal': not user.share}
+
+    @api.model
+    def _push_members(self, users=None, first=False):
+        """All internal users on the first sync, then only the ones given. Links by email in Hadir.
+        A key is made only for an employee who ticked «Use Hadir Chat with my Odoo access» in their
+        own preferences: nobody, administrators included, gets one without it."""
+        self._check_admin()
+        if not self._is_paired():
+            return
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        technical = self._technical_ids()
+        if users is None:
+            users = Users.search([('share', '=', False), ('id', 'not in', technical)] + ([] if first else [('active', '=', True)]))
+        users = users.filtered(lambda u: u.id not in technical)
+        for i in range(0, len(users), MEMBERS_PER_CALL):
+            chunk = users[i:i + MEMBERS_PER_CALL]
+            answer = self._client().request('PUT', '/api/v1/hadir/odoo/members', {'members': [self._member_row(u) for u in chunk]})
+            for row in answer.get('members') or []:
+                user = Users.browse(int(row.get('external_user_id') or 0)).exists()
+                if not user:
+                    continue
+                if row.get('status') == 'linked' and user.active and user.hadir_key_opt_in:
+                    self._push_member_key(user)
+                elif row.get('status') == 'unlinked' or not user.active or not user.hadir_key_opt_in:
+                    for rec in self.env['hadir.member.key'].sudo().search([('user_id', '=', user.id), ('role', '=', 'member')]):
+                        self._revoke(rec.apikey_id)
+                        rec.unlink()
+
+    @api.model
+    def _push_member_key(self, user, force=False):
+        Store = self.env['hadir.member.key'].sudo()
+        current = Store.search([('user_id', '=', user.id), ('role', '=', 'member')], limit=1)
+        if current and not force and not self._due(current):
+            return
+        key, expires, apikey_id = self._mint(user, 'member')
+        try:
+            answer = self._client().request('PUT', f'/api/v1/hadir/odoo/members/{user.id}/credential',
+                                            {'key': key, 'expires_at': expires.isoformat() + 'Z', 'scope': 'rpc'})
+        except HadirError:
+            self._revoke(apikey_id)     # never left behind when Hadir did not take it
+            raise
+        if answer.get('status') != 'stored':
+            self._revoke(apikey_id)
+            if current:
+                current.status = answer.get('status') or 'pending'
+            return
+        if current:
+            self._revoke(current.apikey_id)       # the old key goes only after Hadir stored the new one
+            current.write({'apikey_id': apikey_id, 'expires_at': expires, 'status': 'stored'})
+        else:
+            Store.create({'user_id': user.id, 'role': 'member', 'apikey_id': apikey_id, 'expires_at': expires, 'status': 'stored'})
+
+    @api.model
+    def _rotate_company_keys(self):
+        Store = self.env['hadir.member.key'].sudo()
+        body, swaps = {}, []
+        for role, getter in (('ai', self._ai_user), ('automation', self._bot_user)):
+            rec = Store.search([('role', '=', role)], limit=1)
+            if rec and not self._due(rec):
+                continue
+            user = getter()
+            key, expires, apikey_id = self._mint(user, role)
+            body[role] = {'login': user.login, 'key': key, 'expires_at': expires.isoformat() + 'Z'}
+            swaps.append((rec, role, user, apikey_id, expires))
+        if not body:
+            return
+        try:
+            answer = self._client().request('PUT', '/api/v1/hadir/odoo/company_credentials', body)
+        except HadirError:
+            for _rec, _role, _user, apikey_id, _exp in swaps:
+                self._revoke(apikey_id)
+            raise
+        for rec, role, user, apikey_id, expires in swaps:
+            if answer.get('status') != 'stored':
+                self._revoke(apikey_id)
+                continue
+            if rec:
+                self._revoke(rec.apikey_id)
+                rec.write({'apikey_id': apikey_id, 'expires_at': expires, 'status': 'stored'})
+            else:
+                Store.create({'user_id': user.id, 'role': role, 'apikey_id': apikey_id, 'expires_at': expires, 'status': 'stored'})
+
+    # ---------------------------------------------------------------- heartbeat (cron, 15 min)
+    @api.model
+    def _cron_heartbeat(self):
+        self._retry_contacts()
+        if not self._is_paired():
+            return
+        body = {'version': release.major_version, 'module_version': self._module_version(), 'modules': self._installed_modules()}
+        if self._mcp():
+            body['mcp'] = self._mcp()
+        try:
+            answer = self._client().request('POST', '/api/v1/hadir/odoo/heartbeat', body)
+            self._set('mcp_choice', answer.get('mcp_choice') or 'hadir')
+            self._set('events', ','.join(answer.get('events') or []))
+            if answer.get('sync_members'):
+                self._push_members(first=True)
+            self._rotate_company_keys()
+            for rec in self.env['hadir.member.key'].sudo().search([('role', '=', 'member')]):
+                if not rec.user_id.hadir_key_opt_in or not rec.user_id.active:
+                    self._revoke(rec.apikey_id)
+                    rec.unlink()
+                elif self._due(rec) or rec.status != 'stored':
+                    self._push_member_key(rec.user_id, force=True)
+        except HadirError as e:
+            # Logged, not raised: the next run tries again.
+            _logger.warning('Hadir Chat heartbeat failed: %s', e)
+
+    # ---------------------------------------------------------------- event hints (after commit)
+    @api.model
+    def _hint(self, model, event, records):
+        """Queue a hint for after the commit; the engine re-reads every record with its own key."""
+        if not records or not self._is_paired():
+            return
+        rows = [{'model': model, 'event': event, 'ids': records.ids,
+                 'write_date': fields.Datetime.to_string(max(records.mapped('write_date')) if records.mapped('write_date') else fields.Datetime.now())}]
+        client = self._client()
+        bucket = self.env.cr.postcommit.data.setdefault('hadir_chat.events', [])
+        first = not bucket
+        bucket.extend(rows)
+
+        if first:
+            @self.env.cr.postcommit.add
+            def _send():
+                events = self.env.cr.postcommit.data.pop('hadir_chat.events', [])
+                for i in range(0, len(events), EVENTS_PER_CALL):
+                    try:
+                        client.request('POST', '/api/v1/hadir/odoo/events', {'events': events[i:i + EVENTS_PER_CALL]}, timeout=HINT_TIMEOUT)
+                    except HadirError as e:
+                        # Best effort: the engine also polls by write_date every 5 minutes.
+                        _logger.info('Hadir Chat event hint not sent: %s', e)
+
+    # ---------------------------------------------------------------- customers after commit
+    @api.model
+    def _queue_contacts(self, partners):
+        """Send customers after the commit; a Hadir outage never blocks or slows saving them.
+        What fails is kept (ids, at most 500) and retried by the 15-minute job."""
+        if not partners:
+            return
+        bucket = self.env.cr.postcommit.data.setdefault('hadir_chat.contacts', set())
+        first = not bucket
+        bucket.update(partners.ids)
+        if first:
+            dbname = self.env.cr.dbname
+
+            @self.env.cr.postcommit.add
+            def _send():
+                ids = self.env.cr.postcommit.data.pop('hadir_chat.contacts', set())
+                from odoo import SUPERUSER_ID
+                from odoo.modules.registry import Registry
+                with Registry(dbname).cursor() as cr:
+                    env = api.Environment(cr, SUPERUSER_ID, {})
+                    env['hadir.pairing']._send_contacts(env['res.partner'].browse(sorted(ids)).exists())
+
+    @api.model
+    def _send_contacts(self, partners):
+        failed = []
+        for partner in partners:
+            try:
+                partner._hadir_push_now()
+            except HadirError as e:
+                _logger.info('Hadir Chat contact push for partner %s waits for a retry: %s', partner.id, e)
+                failed.append(partner.id)
+        if failed or partners:
+            left = [i for i in (self._param('contact_retry') or '').split(',') if i.isdigit() and int(i) not in partners.ids]
+            self._set('contact_retry', ','.join((left + [str(i) for i in failed])[-500:]))
+
+    @api.model
+    def _retry_contacts(self):
+        ids = [int(i) for i in (self._param('contact_retry') or '').split(',') if i.isdigit()]
+        if ids:
+            self._send_contacts(self.env['res.partner'].sudo().browse(ids).exists())

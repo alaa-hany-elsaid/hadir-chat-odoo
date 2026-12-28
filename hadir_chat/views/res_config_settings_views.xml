@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_hadir" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.hadir</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app string="Hadir Chat" name="hadir_chat">
+                    <block title="Pairing">
+                        <setting string="Pair with Hadir Chat" help="Paste the code from Hadir Chat. The module makes the «حاضر AI» (read only) and Hadir automation users and their keys, then links your employees by email. Only employees who turn on «Use Hadir Chat with my Odoo access» in their own preferences get a key.">
+                            <field name="hadir_paired" invisible="1"/>
+                            <field name="hadir_pairing_code" invisible="hadir_paired" placeholder="HOP-XXXXXXXX"/>
+                            <button name="action_hadir_pair" type="object" string="Pair" class="btn-primary" invisible="hadir_paired"/>
+                            <button name="action_hadir_sync_members" type="object" string="Link every employee to Hadir" class="btn-link" invisible="not hadir_paired"/>
+                            <button name="action_hadir_unpair" type="object" string="Disconnect" class="btn-link text-danger" invisible="not hadir_paired"/>
+                        </setting>
+                    </block>
+                    <block title="Connection (API key, without pairing)">
+                        <setting string="API key" help="A Hadir Chat API key with the messaging scope, and its signing secret (Settings → «مفاتيح API» in Hadir Chat).">
+                            <field name="hadir_api_key" password="True"/>
+                            <field name="hadir_signing_secret" password="True"/>
+                            <button name="action_hadir_test_connection" type="object" string="Test connection" class="btn-link"/>
+                        </setting>
+                        <setting string="WhatsApp inbox" help="The Hadir Chat WhatsApp inbox that sends messages from Odoo.">
+                            <field name="hadir_default_inbox_id"/>
+                        </setting>
+                        <setting string="Customers" help="Send new and changed customers to Hadir Chat as contacts.">
+                            <field name="hadir_sync_contacts"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>
