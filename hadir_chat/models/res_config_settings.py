@@ -4,6 +4,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tools import config
 
 from .hadir_client import HadirClient, HadirError, hadir_base
+from ..params import icp_get
 
 
 def _admin(env):
@@ -72,4 +73,4 @@ def api_base():
 
 def client_for(env):
     params = env['ir.config_parameter'].sudo()
-    return HadirClient(params.get_param('hadir_chat.api_key'), params.get_param('hadir_chat.signing_secret'), api_base())
+    return HadirClient(icp_get(params, 'hadir_chat.api_key'), icp_get(params, 'hadir_chat.signing_secret'), api_base())

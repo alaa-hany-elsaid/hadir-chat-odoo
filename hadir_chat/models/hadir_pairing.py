@@ -20,6 +20,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tools import config
 
 from .hadir_client import HINT_TIMEOUT, HadirError, PairedClient, hadir_base, pair
+from ..params import icp_get, icp_set
 
 _logger = logging.getLogger(__name__)
 
@@ -61,11 +62,11 @@ class HadirPairing(models.AbstractModel):
     # ---------------------------------------------------------------- state
     @api.model
     def _param(self, key, default=None):
-        return self.env['ir.config_parameter'].sudo().get_param(f'hadir_chat.{key}', default)
+        return icp_get(self.env['ir.config_parameter'].sudo(), f'hadir_chat.{key}', default)
 
     @api.model
     def _set(self, key, value):
-        self.env['ir.config_parameter'].sudo().set_param(f'hadir_chat.{key}', value or False)
+        icp_set(self.env['ir.config_parameter'].sudo(), f'hadir_chat.{key}', value)
 
     @api.model
     def _client(self):
@@ -87,7 +88,7 @@ class HadirPairing(models.AbstractModel):
 
     @api.model
     def _mcp(self):
-        base = self.env['ir.config_parameter'].sudo().get_param('web.base.url', '').rstrip('/')
+        base = icp_get(self.env['ir.config_parameter'].sudo(), 'web.base.url', '').rstrip('/')
         return {'url': f'{base}/hadir/mcp', 'protocol': '2025-06-18'} if base else None
 
     # ---------------------------------------------------------------- technical users
@@ -172,7 +173,7 @@ class HadirPairing(models.AbstractModel):
         company = self.env.company
         payload = {
             'code': code,
-            'base_url': self.env['ir.config_parameter'].sudo().get_param('web.base.url', ''),
+            'base_url': icp_get(self.env['ir.config_parameter'].sudo(), 'web.base.url', ''),
             'database': self.env.cr.dbname,
             'version': release.major_version,
             'module_version': self._module_version(),

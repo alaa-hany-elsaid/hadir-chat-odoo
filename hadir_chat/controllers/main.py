@@ -14,6 +14,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request
 
 from ..models.hadir_client import verify
+from ..params import icp_get
 
 _logger = logging.getLogger(__name__)
 
@@ -192,8 +193,8 @@ class HadirController(http.Controller):
         req = request.httprequest
         path = req.path + (('?' + req.query_string.decode()) if req.query_string else '')
         sig = req.headers.get('X-Hadir-Signature', '')
-        ok = (req.headers.get('X-Hadir-Pairing') == params.get_param('hadir_chat.pairing_id')
-              and verify(params.get_param('hadir_chat.pairing_secret'), req.headers.get('X-Hadir-Timestamp'), sig, 'POST', path, req.get_data(as_text=True))
+        ok = (req.headers.get('X-Hadir-Pairing') == icp_get(params, 'hadir_chat.pairing_id')
+              and verify(icp_get(params, 'hadir_chat.pairing_secret'), req.headers.get('X-Hadir-Timestamp'), sig, 'POST', path, req.get_data(as_text=True))
               and sig not in _SEEN)
         if not ok:
             return _json({'error_code': 'signature_invalid'}, 401)
