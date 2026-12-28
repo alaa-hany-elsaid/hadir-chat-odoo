@@ -6,6 +6,7 @@ from odoo.exceptions import AccessError, UserError
 
 from ..models.hadir_client import HadirError
 from ..models.res_config_settings import client_for
+from ..params import icp_get
 
 
 class HadirSendMessage(models.TransientModel):
@@ -41,7 +42,7 @@ class HadirSendMessage(models.TransientModel):
         to = self.partner_id._hadir_phone()
         if not to:
             raise UserError(_('This customer has no phone number.'))
-        inbox = int(self.env['ir.config_parameter'].sudo().get_param('hadir_chat.inbox_id') or 0)
+        inbox = int(icp_get(self.env['ir.config_parameter'].sudo(), 'hadir_chat.inbox_id') or 0)
         if not inbox:
             raise UserError(_('Choose the WhatsApp inbox in Settings → Hadir Chat first.'))
         template = None
