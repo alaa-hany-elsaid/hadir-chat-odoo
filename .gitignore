@@ -1,0 +1,13 @@
+
+# Editor assistant files never belong in this repo
+.[Aa][Ii]der*
+.[Cc][Ll][Aa][Uu][Dd][Ee]/
+.[Cc][Uu]rsor/
+.[Cc][Uu]rsorrules
+.[Ww][Ii]ndsurfrules
+.continue/
+.github/[Cc][Oo]pilot-instructions.md
+AGENTS.md
+[Cc][Ll][Aa][Uu][Dd][Ee].md
+__pycache__/
+*.pyc
