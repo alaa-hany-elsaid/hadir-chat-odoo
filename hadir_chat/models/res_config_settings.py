@@ -1,0 +1,75 @@
+# -*- coding: utf-8 -*-
+from odoo import _, fields, models
+from odoo.exceptions import AccessError, UserError
+from odoo.tools import config
+
+from .hadir_client import HadirClient, HadirError, hadir_base
+
+
+def _admin(env):
+    if not env.user.has_group('base.group_system'):
+        raise AccessError(_('Only an administrator can change the Hadir Chat connection.'))
+
+
+class ResConfigSettings(models.TransientModel):
+    _inherit = 'res.config.settings'
+
+    hadir_api_key = fields.Char(string='Hadir Chat API key', config_parameter='hadir_chat.api_key')
+    hadir_signing_secret = fields.Char(string='Signing secret', config_parameter='hadir_chat.signing_secret')
+    hadir_default_inbox_id = fields.Integer(string='WhatsApp inbox ID', config_parameter='hadir_chat.inbox_id')
+    hadir_sync_contacts = fields.Boolean(string='Send new and changed customers to Hadir Chat', config_parameter='hadir_chat.sync_contacts')
+    hadir_pairing_code = fields.Char(string='Pairing code', help='HOP-… from Hadir Chat: «الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر». 30 minutes, once.')
+    hadir_paired = fields.Boolean(string='Paired with Hadir Chat', compute='_compute_hadir_paired')
+
+    def _compute_hadir_paired(self):
+        paired = self.env['hadir.pairing']._is_paired()
+        for rec in self:
+            rec.hadir_paired = paired
+
+    def action_hadir_pair(self):
+        self.ensure_one()
+        _admin(self.env)
+        account = self.env['hadir.pairing']._action_pair(self.hadir_pairing_code)
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {'type': 'success', 'title': _('Paired with Hadir Chat'), 'message': account.get('name') or '', 'sticky': False,
+                       'next': {'type': 'ir.actions.client', 'tag': 'reload'}},
+        }
+
+    def action_hadir_unpair(self):
+        self.ensure_one()
+        _admin(self.env)
+        self.env['hadir.pairing']._action_unpair()
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
+
+    def action_hadir_sync_members(self):
+        self.ensure_one()
+        _admin(self.env)
+        self.env['hadir.pairing']._push_members(first=True)
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'type': 'success', 'title': _('Employees sent to Hadir Chat'),
+                           'message': _('Only employees who chose «Use Hadir Chat with my Odoo access» get a key.'), 'sticky': False}}
+
+    def action_hadir_test_connection(self):
+        self.ensure_one()
+        _admin(self.env)
+        try:
+            answer = HadirClient(self.hadir_api_key, self.hadir_signing_secret, api_base()).ping()
+        except HadirError as e:
+            raise UserError(_('Hadir Chat refused the connection: %s', e)) from None
+        workspace = (answer.get('account') or {}).get('name') or ''
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {'type': 'success', 'title': _('Connected to Hadir Chat'), 'message': workspace, 'sticky': False},
+        }
+
+
+def api_base():
+    """The public API under Hadir's own https address only; a test address only from
+    the server's configuration file."""
+    return hadir_base(None, config.get('hadir_chat_engine_url'), '/api/v1/hadir')
+
+
+def client_for(env):
+    params = env['ir.config_parameter'].sudo()
+    return HadirClient(params.get_param('hadir_chat.api_key'), params.get_param('hadir_chat.signing_secret'), api_base())

@@ -1,0 +1,21 @@
+# -*- coding: utf-8 -*-
+"""Uninstall: every key the module made is revoked and its users switched off."""
+import logging
+
+_logger = logging.getLogger(__name__)
+
+
+def uninstall_hook(env_or_cr, registry=None):
+    # Odoo 17+ passes env; Odoo 16 passes (cr, registry).
+    if registry is not None:
+        from odoo import SUPERUSER_ID, api
+        env = api.Environment(env_or_cr, SUPERUSER_ID, {})
+    else:
+        env = env_or_cr
+    keys = env['res.users.apikeys'].sudo().search([('name', '=like', 'Hadir Chat (%')])
+    count = len(keys)
+    keys._remove()
+    params = env['ir.config_parameter'].sudo()
+    ids = [int(params.get_param(f'hadir_chat.{p}') or 0) for p in ('ai_user_id', 'bot_user_id')]
+    env['res.users'].sudo().with_context(active_test=False).browse([i for i in ids if i]).exists().write({'active': False})
+    _logger.info('Hadir Chat uninstalled: %s key(s) revoked', count)

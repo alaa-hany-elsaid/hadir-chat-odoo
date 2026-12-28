@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The employee's own choice, in My Preferences. -->
+    <record id="view_users_form_simple_modif_hadir" model="ir.ui.view">
+        <field name="name">res.users.preferences.form.hadir</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form_simple_modif"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='tz']" position="after">
+                <field name="hadir_key_opt_in" readonly="0"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
