@@ -2,6 +2,7 @@
 from odoo import api, models
 
 from .res_config_settings import client_for
+from ..params import icp_get
 
 
 class ResPartner(models.Model):
@@ -13,7 +14,7 @@ class ResPartner(models.Model):
 
     def _hadir_push(self):
         """Queue the Hadir Chat contact for after the commit: saving never waits for Hadir."""
-        if self.env['ir.config_parameter'].sudo().get_param('hadir_chat.sync_contacts') not in ('True', '1', True):
+        if icp_get(self.env['ir.config_parameter'].sudo(), 'hadir_chat.sync_contacts') not in ('True', '1', True):
             return
         wanted = self.filtered(lambda p: (not p.is_company or p._hadir_phone()) and (p._hadir_phone() or p.email))
         self.env['hadir.pairing']._queue_contacts(wanted)
