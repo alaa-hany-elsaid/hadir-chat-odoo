@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Uninstall: every key the module made is revoked and its users switched off."""
 import logging
+from .params import icp_get
 
 _logger = logging.getLogger(__name__)
 
@@ -16,6 +17,6 @@ def uninstall_hook(env_or_cr, registry=None):
     count = len(keys)
     keys._remove()
     params = env['ir.config_parameter'].sudo()
-    ids = [int(params.get_param(f'hadir_chat.{p}') or 0) for p in ('ai_user_id', 'bot_user_id')]
+    ids = [int(icp_get(params, f'hadir_chat.{p}') or 0) for p in ('ai_user_id', 'bot_user_id')]
     env['res.users'].sudo().with_context(active_test=False).browse([i for i in ids if i]).exists().write({'active': False})
     _logger.info('Hadir Chat uninstalled: %s key(s) revoked', count)
