@@ -1,0 +1,12 @@
+id,name,model_id,group_id/id,operation,domain
+access_hadir_send_message_send,hadir.send.message send,hadir.send.message,hadir_chat.group_hadir_send,cru,
+access_hadir_member_key_system,hadir.member.key system,hadir.member.key,base.group_system,crud,
+access_hadir_ai_product_template,hadir ai product.template,product.template,hadir_chat.group_hadir_ai_read,r,
+access_hadir_ai_product_product,hadir ai product.product,product.product,hadir_chat.group_hadir_ai_read,r,
+access_hadir_ai_stock_quant,hadir ai stock.quant,stock.quant,hadir_chat.group_hadir_ai_read,r,
+access_hadir_ai_sale_order,hadir ai sale.order,sale.order,hadir_chat.group_hadir_ai_read,r,
+access_hadir_ai_sale_order_line,hadir ai sale.order.line,sale.order.line,hadir_chat.group_hadir_ai_read,r,
+access_hadir_ai_stock_picking,hadir ai stock.picking (deliveries),stock.picking,hadir_chat.group_hadir_ai_read,r,"[('picking_type_code', '=', 'outgoing')]"
+access_hadir_ai_account_move,hadir ai account.move (customer invoices),account.move,hadir_chat.group_hadir_ai_read,r,"[('move_type', 'in', ('out_invoice', 'out_refund'))]"
+access_hadir_ai_res_partner,hadir ai res.partner,res.partner,hadir_chat.group_hadir_ai_read,r,
+access_hadir_ai_res_currency,hadir ai res.currency,res.currency,hadir_chat.group_hadir_ai_read,r,

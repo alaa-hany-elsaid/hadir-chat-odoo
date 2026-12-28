@@ -14,7 +14,8 @@
     'depends': ['base', 'mail', 'sale_management', 'account', 'stock'],
     'data': [
         'security/hadir_security.xml',
-        'security/ir.model.access.csv',
+        # Odoo 20: access rights and record rules are one model, ir.access (security/ir.access.csv).
+        'security/ir.access.csv',
         'data/hadir_cron.xml',
         'views/res_config_settings_views.xml',
         'wizard/hadir_send_message_views.xml',

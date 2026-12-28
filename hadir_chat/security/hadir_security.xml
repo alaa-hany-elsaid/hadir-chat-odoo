@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- «حاضر AI»: read only, on the models listed below, nothing else. The user is
-         portal-type (no internal user rights); these rules widen its reads to what the tools need,
+         portal-type (no internal user rights); security/ir.access.csv gives it read access to what the tools need,
          and customer invoices only. -->
     <record id="group_hadir_ai_read" model="res.groups">
         <field name="name">Hadir AI: read only</field>
@@ -12,39 +12,4 @@
         <field name="name">Hadir Chat: send WhatsApp</field>
     </record>
 
-    <record id="rule_hadir_ai_sale_order" model="ir.rule">
-        <field name="name">Hadir AI: read sales orders</field>
-        <field name="model_id" ref="sale.model_sale_order"/>
-        <field name="groups" eval="[(4, ref('group_hadir_ai_read'))]"/>
-        <field name="domain_force">[(1, '=', 1)]</field>
-        <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
-    </record>
-    <record id="rule_hadir_ai_sale_order_line" model="ir.rule">
-        <field name="name">Hadir AI: read sales order lines</field>
-        <field name="model_id" ref="sale.model_sale_order_line"/>
-        <field name="groups" eval="[(4, ref('group_hadir_ai_read'))]"/>
-        <field name="domain_force">[(1, '=', 1)]</field>
-        <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
-    </record>
-    <record id="rule_hadir_ai_stock_picking" model="ir.rule">
-        <field name="name">Hadir AI: read deliveries</field>
-        <field name="model_id" ref="stock.model_stock_picking"/>
-        <field name="groups" eval="[(4, ref('group_hadir_ai_read'))]"/>
-        <field name="domain_force">[('picking_type_code', '=', 'outgoing')]</field>
-        <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
-    </record>
-    <record id="rule_hadir_ai_account_move" model="ir.rule">
-        <field name="name">Hadir AI: read customer invoices only</field>
-        <field name="model_id" ref="account.model_account_move"/>
-        <field name="groups" eval="[(4, ref('group_hadir_ai_read'))]"/>
-        <field name="domain_force">[('move_type', 'in', ('out_invoice', 'out_refund'))]</field>
-        <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
-    </record>
-    <record id="rule_hadir_ai_res_partner" model="ir.rule">
-        <field name="name">Hadir AI: read contacts</field>
-        <field name="model_id" ref="base.model_res_partner"/>
-        <field name="groups" eval="[(4, ref('group_hadir_ai_read'))]"/>
-        <field name="domain_force">[(1, '=', 1)]</field>
-        <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/><field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
-    </record>
 </odoo>
