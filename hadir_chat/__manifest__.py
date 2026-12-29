@@ -19,6 +19,7 @@
         'data/hadir_cron.xml',
         'views/res_config_settings_views.xml',
         'wizard/hadir_send_message_views.xml',
+        'wizard/hadir_conversations_views.xml',
         'views/res_partner_views.xml',
         'views/sale_order_views.xml',
         'views/account_move_views.xml',

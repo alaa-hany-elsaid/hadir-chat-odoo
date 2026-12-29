@@ -1,4 +1,5 @@
 id,name,model_id,group_id/id,operation,domain
+access_hadir_conversations_send,hadir.conversations send,hadir.conversations,hadir_chat.group_hadir_send,cru,
 access_hadir_send_message_send,hadir.send.message send,hadir.send.message,hadir_chat.group_hadir_send,cru,
 access_hadir_member_key_system,hadir.member.key system,hadir.member.key,base.group_system,crud,
 access_hadir_ai_product_template,hadir ai product.template,product.template,hadir_chat.group_hadir_ai_read,r,
