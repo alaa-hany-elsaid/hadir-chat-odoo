@@ -122,6 +122,8 @@ class HadirSendMessage(models.TransientModel):
             'invalid_phone': _('The customer\'s phone number is not valid.'),
             'partner_mismatch': _('This customer does not belong to the document.'),
             'not_customer_document': _('Only a confirmed customer document can be sent from Odoo.'),
+            'record_not_this_customer': _('This document is not for this conversation\'s customer.'),
+            'not_allowed': _('Hadir Chat does not allow this for your account.'),
             'blocked': _('Stopped: ask a Hadir Chat administrator.'),
         }
         try:

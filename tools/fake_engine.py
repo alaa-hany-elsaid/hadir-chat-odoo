@@ -37,6 +37,17 @@ def sign_in(base_url, database, login, key, version):
     return bool(uid)
 
 
+SECRETS = {}
+DEMO_THREADS = {'threads': [{'conversation_id': 12, 'inbox': {'id': 3, 'name': 'واتساب المتجر', 'channel': 'whatsapp'},
+                             'status': 'open', 'last_message_at': '2026-12-29T18:40:00+03:00', 'unread': 2, 'url': 'https://example.invalid/c/12'},
+                            {'conversation_id': 9, 'inbox': {'id': 5, 'name': 'دردشة الموقع', 'channel': 'web'},
+                             'status': 'resolved', 'last_message_at': '2026-12-20T10:00:00+03:00', 'unread': 0, 'url': 'https://example.invalid/c/9'}]}
+DEMO_MESSAGES = {'messages': [
+    {'id': 3, 'direction': 'in', 'sender': {'type': 'contact', 'name': 'العميل التجريبي'}, 'content': 'السلام عليكم، وين طلبي رقم S00045؟', 'attachments': [], 'created_at': '2026-12-29 18:38'},
+    {'id': 2, 'direction': 'out', 'sender': {'type': 'user', 'name': 'فريق المتجر'}, 'content': 'أهلًا بك! طلبك خرج للشحن اليوم وسيصلك خلال يومين.', 'attachments': [], 'created_at': '2026-12-29 18:39'},
+    {'id': 1, 'direction': 'note', 'sender': {'type': 'user', 'name': 'فريق المتجر'}, 'content': 'ملاحظة داخلية: العميل يفضّل التوصيل مساءً.', 'attachments': [], 'created_at': '2026-12-29 18:40'}], 'more': False}
+
+
 class Engine(BaseHTTPRequestHandler):
     def _answer(self, status, body):
         raw = json.dumps(body).encode()
@@ -66,9 +77,39 @@ class Engine(BaseHTTPRequestHandler):
             log(f'pair sign_in {"ok" if ok else "refused"} version={body.get("version")}')
             if not ok:
                 return self._answer(422, {'error_code': 'credentials_refused'})
-            return self._answer(200, {'pairing_id': 'hop_fake_' + secrets.token_hex(6), 'secret': 'hos_fake_' + secrets.token_hex(16),
+            SECRETS['secret'] = 'hos_fake_' + secrets.token_hex(16)
+            return self._answer(200, {'pairing_id': 'hop_fake_' + secrets.token_hex(6), 'secret': SECRETS['secret'],
                                       'events_url': '', 'account': {'id': 47, 'name': 'Fake engine'}})
         log(f'POST {path}')
+        if path.endswith('/reply') or path.endswith('/messages') or path.endswith('/template'):
+            return self._answer(200, {'message_id': 99, 'conversation_id': 12, 'status': 'sent'})
+        if path.endswith('/accept_link') or path.endswith('/payment_link'):
+            return self._answer(200, {'url': 'https://pay.example.invalid/l/demo', 'expires_at': '2027-01-05T23:59:00+03:00',
+                                      'amount_minor': 98350, 'currency': 'USD'})
+        return self._answer(200, {})
+
+    def do_GET(self):
+        path = self.path.split('?', 1)[0]
+        log(f'GET {path}')
+        if path.endswith('/threads'):
+            return self._answer(200, DEMO_THREADS)
+        if '/threads/' in path and path.endswith('/messages'):
+            return self._answer(200, DEMO_MESSAGES)
+        if path.endswith('/inboxes'):
+            return self._answer(200, {'inboxes': [{'id': 3, 'name': 'واتساب المتجر', 'channel': 'whatsapp'}]})
+        if path.endswith('/templates'):
+            return self._answer(200, {'templates': [{'id': 'order_update', 'name': 'تحديث الطلب', 'language': 'ar', 'category': 'UTILITY',
+                                                     'inbox_id': 3, 'params': [{'index': 1, 'example': 'S00045'}]}]})
+        if path.endswith('/website_config'):
+            import hashlib, hmac
+            body = json.dumps({'ttl': 300, 'base_url': 'https://app.hadir.chat', 'sdk_path': '/packs/js/sdk.js',
+                               'channels': [{'inbox_id': 5, 'name': 'دردشة الموقع'}],
+                               'widget': {'inbox_id': 5, 'website_token': 'demo_web_token', 'identity_secret': 'demo_identity_secret'} if 'inbox_id=' in self.path else None,
+                               'sales_cards': {'enabled': True, 'key': None, 'sources': ['online'], 'feed_url': None},
+                               'plan': {'widget': True, 'sales_cards': True}}).encode()
+            sig = 'sha256=' + hmac.new(SECRETS.get('secret', '').encode(), body, hashlib.sha256).hexdigest()
+            self.send_response(200); self.send_header('Content-Type', 'application/json'); self.send_header('X-Hadir-Signature', sig)
+            self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body); return
         return self._answer(200, {})
 
     def do_PUT(self):

@@ -298,6 +298,7 @@ class HadirPairing(models.AbstractModel):
             if not user:
                 continue
             user.hadir_link_state = row.get('status') if row.get('status') in LINK_STATES else 'unmapped'
+            user.hadir_pending_admin = bool(row.get('pending_admin_confirmation'))
         self._set('members_synced_at', fields.Datetime.to_string(fields.Datetime.now()))
 
     # Contract v4 §E9: the automation user's rights by feature. Reads always; the Billing group (create and post
@@ -440,6 +441,8 @@ class HadirPairing(models.AbstractModel):
             path, body = f'/api/v1/hadir/odoo/invoices/{record.id}/payment_link', {}
         body.update({'user': self.env.user.id, 'idempotency_key': secrets.token_hex(16), **self._check_send(record)})
         messages = {'not_customer_document': _('Only a confirmed customer document can be sent from Odoo.'),
+                    'record_not_this_customer': _('This document is not for this conversation\'s customer.'),
+                    'not_allowed': _('Hadir Chat does not allow this for your account.'),
                     'blocked': _('Stopped: ask a Hadir Chat administrator.'), 'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'),
                     'not_found': _('Hadir Chat cannot find this document yet; try again in a minute.')}
         try:
@@ -520,7 +523,8 @@ class HadirPairing(models.AbstractModel):
                 user = Users.browse(int(row.get('external_user_id') or 0)).exists()
                 if not user:
                     continue
-                user.sudo().hadir_link_state = row.get('status') if row.get('status') in LINK_STATES else 'unmapped'
+                user.sudo().write({'hadir_link_state': row.get('status') if row.get('status') in LINK_STATES else 'unmapped',
+                                   'hadir_pending_admin': bool(row.get('pending_admin_confirmation'))})
 
     @api.model
     def _revoke_employee_keys(self):

@@ -13,3 +13,5 @@ class ResUsers(models.Model):
          ('blocked', 'Stopped: ask a Hadir Chat administrator')],
         string='Hadir Chat', readonly=True, copy=False,
         help='How this person\'s answers sent from Odoo show in Hadir Chat. Set in Hadir Chat.')
+    hadir_pending_admin = fields.Boolean(
+        string='Waiting for a Hadir Chat administrator to confirm', readonly=True, copy=False)

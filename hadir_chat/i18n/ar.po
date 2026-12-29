@@ -995,3 +995,11 @@ msgstr "موقوف، اطلب من مدير حاضر"
 #: code:addons/hadir_chat/models/hadir_pairing.py:0
 msgid "Only a confirmed customer document can be sent from Odoo."
 msgstr "يُرسل من Odoo مستند عميل مؤكَّد فقط."
+
+#. module: hadir_chat
+msgid "This document is not for this conversation's customer."
+msgstr "هذا المستند ليس لعميل هذه المحادثة."
+
+#. module: hadir_chat
+msgid "Waiting for a Hadir Chat administrator to confirm"
+msgstr "بانتظار تأكيد مدير حاضر"
