@@ -6,8 +6,8 @@
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
             <xpath expr="//div[@name='button_box']" position="inside">
-                <button name="action_hadir_send" type="object" groups="hadir_chat.group_hadir_send" string="WhatsApp" icon="fa-whatsapp" class="oe_stat_button"/>
-                <button name="action_hadir_conversations" type="object" groups="hadir_chat.group_hadir_send" string="Conversations" icon="fa-comments" class="oe_stat_button"/>
+                <button name="action_hadir_send" type="object" groups="hadir_chat.group_hadir_send" string="WhatsApp" icon="chat_bubble" class="oe_stat_button"/>
+                <button name="action_hadir_conversations" type="object" groups="hadir_chat.group_hadir_send" string="Conversations" icon="forum" class="oe_stat_button"/>
             </xpath>
         </field>
     </record>
