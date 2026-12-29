@@ -1,6 +1,6 @@
-===================
-Hadir Chat for Odoo
-===================
+========================
+WhatsApp Inbox Connector
+========================
 
 This module connects Odoo 20.0 to `Hadir Chat <https://hadir.chat>`_.
 
