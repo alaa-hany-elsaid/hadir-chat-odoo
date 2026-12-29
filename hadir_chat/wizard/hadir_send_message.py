@@ -102,8 +102,9 @@ class HadirSendMessage(models.TransientModel):
         if not self.send_option:
             raise UserError(_('Choose what to send.'))
         inbox_id, template_id = self.send_option.split('|', 1)
+        record = self.env[self.res_model].browse(self.res_id).exists() if self.res_model and self.res_id else self.partner_id
         body = {'user': self.env.user.id, 'inbox_id': int(inbox_id), 'partner': self.partner_id.id,
-                'idempotency_key': secrets.token_hex(16)}
+                'idempotency_key': secrets.token_hex(16), **self.env['hadir.pairing']._check_send(record)}
         if template_id:
             body['template_id'] = template_id
             body['params'] = [v.strip() for v in (self.values_text or '').splitlines() if v.strip()]
@@ -120,6 +121,8 @@ class HadirSendMessage(models.TransientModel):
             'private': _('This contact is private in Hadir Chat.'),
             'invalid_phone': _('The customer\'s phone number is not valid.'),
             'partner_mismatch': _('This customer does not belong to the document.'),
+            'not_customer_document': _('Only a confirmed customer document can be sent from Odoo.'),
+            'blocked': _('Stopped: ask a Hadir Chat administrator.'),
         }
         try:
             self.env['hadir.pairing'].sudo()._client().request('POST', '/api/v1/hadir/odoo/messages', body)

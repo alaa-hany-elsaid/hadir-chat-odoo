@@ -7,7 +7,7 @@
         <field name="arch" type="xml">
             <xpath expr="//header" position="inside">
                 <button name="action_hadir_send" type="object" groups="hadir_chat.group_hadir_send" string="WhatsApp" icon="fa-whatsapp" class="btn-secondary"
-                        invisible="picking_type_code != 'outgoing'"/>
+                        invisible="picking_type_code != 'outgoing' or state != 'done'"/>
             </xpath>
         </field>
     </record>

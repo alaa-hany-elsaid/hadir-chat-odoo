@@ -980,3 +980,18 @@ msgstr "يتحدث زوار موقعك مع فريقك في حاضر شات، و
 #: model:ir.model.fields,help:hadir_chat.field_hadir_member_key__apikey_id
 msgid "res.users.apikeys id, revoked when replaced"
 msgstr "معرّف بيانات الوصول، يُلغى عند الاستبدال"
+
+#. module: hadir_chat
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+msgid "Stopped: ask a Hadir Chat administrator."
+msgstr "موقوف، اطلب من مدير حاضر."
+
+#. module: hadir_chat
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+msgid "Stopped: ask a Hadir Chat administrator"
+msgstr "موقوف، اطلب من مدير حاضر"
+
+#. module: hadir_chat
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+msgid "Only a confirmed customer document can be sent from Odoo."
+msgstr "يُرسل من Odoo مستند عميل مؤكَّد فقط."

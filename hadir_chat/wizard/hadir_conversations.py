@@ -34,6 +34,8 @@ class HadirConversations(models.TransientModel):
                 'target': 'new', 'context': ctx, 'name': _('Hadir conversations: %s', partner.display_name)}
 
     def _call(self, method, path, body=None):
+        if self.env.user.hadir_link_state == 'blocked':
+            raise UserError(_('Stopped: ask a Hadir Chat administrator.'))
         pairing = self.env['hadir.pairing'].sudo()
         if not pairing._is_paired():
             raise UserError(_('This database is not paired with Hadir Chat yet.'))
@@ -44,6 +46,8 @@ class HadirConversations(models.TransientModel):
                 raise UserError(_('The customer has not written in the last 24 hours: use a WhatsApp template (the WhatsApp button).')) from None
             if e.status == 429:
                 raise UserError(_('Too many requests to Hadir Chat. Wait a minute and try again.')) from None
+            if e.code == 'blocked':
+                raise UserError(_('Stopped: ask a Hadir Chat administrator.')) from None
             if e.status == 403:
                 raise UserError(_('Hadir Chat does not allow this for your account.')) from None
             raise UserError(_('Hadir Chat did not answer (%s).', e.code or e.status)) from None

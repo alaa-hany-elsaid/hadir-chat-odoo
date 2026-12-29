@@ -32,7 +32,7 @@ KEY_DAYS = 90            # Odoo keys last at most three months
 ROTATE_BEFORE = 7        # mint a new key 7 days before expiry, or at 80 % of its life
 MAX_CONTACT_TRIES = 8
 # Contract v4.1 §3: mapping only says who a reply sent from Odoo is attributed to; it grants nothing.
-LINK_STATES = ('mapped', 'unmapped')
+LINK_STATES = ('mapped', 'unmapped', 'blocked')
 MEMBERS_PER_CALL = 500
 EVENTS_PER_CALL = 100
 AI_LOGIN = 'hadir.ai'
@@ -391,6 +391,41 @@ class HadirPairing(models.AbstractModel):
                             'name': partner.name or '', 'email': partner.email or ''}
         return page
 
+    # ---------------------------------------------------------------- contract v4.2: who may send, from which record
+    @api.model
+    def _customer_document(self, record):
+        """True for a confirmed customer document (v4.2): posted customer invoice / credit note, a sent or confirmed sales
+        order, a done outgoing delivery, a posted inbound customer payment, or the customer itself."""
+        model = record._name
+        if model == 'res.partner':
+            return True
+        if model == 'account.move':
+            return record.move_type in ('out_invoice', 'out_refund') and record.state == 'posted'
+        if model == 'sale.order':
+            return record.state in ('sale', 'sent')
+        if model == 'stock.picking':
+            return record.state == 'done' and record.picking_type_code == 'outgoing'
+        if model == 'account.payment':
+            return record.state == 'posted' and record.payment_type == 'inbound' and record.partner_type == 'customer'
+        return False
+
+    @api.model
+    def _check_send(self, record):
+        """Before any send or link (v4.2): not stopped in Hadir, a confirmed customer document, and the user can read the
+        record with their own access. Returns the flags Hadir needs."""
+        user = self.env.user
+        if user.hadir_link_state == 'blocked':
+            raise UserError(_('Stopped: ask a Hadir Chat administrator.'))
+        if not self._customer_document(record):
+            raise UserError(_('Only a confirmed customer document can be sent from Odoo.'))
+        as_user = record.with_user(user)
+        if hasattr(as_user, 'check_access'):           # Odoo 18+
+            as_user.check_access('read')
+        else:
+            as_user.check_access_rights('read')
+            as_user.check_access_rule('read')
+        return {'record_checked': True, 'sender_role': user.has_group('hadir_chat.group_hadir_send')}
+
     # ---------------------------------------------------------------- links for customers (owner item 8, contract v4 §C)
     @api.model
     def _customer_link(self, kind, record):
@@ -403,8 +438,9 @@ class HadirPairing(models.AbstractModel):
             path, body = f'/api/v1/hadir/odoo/quotations/{record.id}/accept_link', {'expires_in_days': 7}
         else:
             path, body = f'/api/v1/hadir/odoo/invoices/{record.id}/payment_link', {}
-        body.update({'user': self.env.user.id, 'idempotency_key': secrets.token_hex(16)})
-        messages = {'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'),
+        body.update({'user': self.env.user.id, 'idempotency_key': secrets.token_hex(16), **self._check_send(record)})
+        messages = {'not_customer_document': _('Only a confirmed customer document can be sent from Odoo.'),
+                    'blocked': _('Stopped: ask a Hadir Chat administrator.'), 'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'),
                     'not_found': _('Hadir Chat cannot find this document yet; try again in a minute.')}
         try:
             answer = self.sudo()._client().request('POST', path, body)
