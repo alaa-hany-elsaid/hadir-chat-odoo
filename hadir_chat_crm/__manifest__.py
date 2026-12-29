@@ -2,7 +2,7 @@
 {
     'name': 'WhatsApp Inbox Connector: CRM',
     'summary': 'Installed by itself with CRM: tells Hadir Chat about new leads and stage changes.',
-    'version': '20.0.0.2.2',
+    'version': '20.0.0.3.0',
     'category': 'Hidden',
     'author': 'Hadir Chat',
     'website': 'https://hadir.chat',

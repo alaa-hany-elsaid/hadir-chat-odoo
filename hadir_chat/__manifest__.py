@@ -6,7 +6,7 @@
                    'each customer\'s Odoo orders, deliveries and invoices beside the conversation. Send WhatsApp messages and '
                    'approved templates from customers, sales orders and invoices; keep customers in step with Hadir Chat contacts; '
                    'let «حاضر AI» read orders and invoices for the customer who asks. Free module, LGPL-3.',
-    'version': '20.0.0.2.2',
+    'version': '20.0.0.3.0',
     'category': 'Sales/CRM',
     'author': 'Hadir Chat',
     'website': 'https://hadir.chat',
