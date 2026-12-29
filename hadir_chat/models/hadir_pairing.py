@@ -13,6 +13,7 @@ keys only for employees who opted in themselves. Keys are revoked whatever Hadir
 disconnect and on uninstall.
 """
 import logging
+import threading
 from datetime import timedelta
 
 from odoo import _, api, fields, models, release
@@ -159,6 +160,24 @@ class HadirPairing(models.AbstractModel):
         life_left = record.expires_at - fields.Datetime.now()
         return life_left <= timedelta(days=ROTATE_BEFORE) or life_left <= timedelta(days=KEY_DAYS * 0.2)
 
+    @api.model
+    def _commit_for_hadir(self):
+        """Commit before Hadir calls back into this database (never inside Odoo's test runner,
+        whose cursor may not commit)."""
+        if not getattr(threading.current_thread(), 'testing', False):
+            self.env.cr.commit()
+
+    @api.model
+    def _time_zone(self):
+        """The administrator's time zone, else the company partner's, else UTC: Odoo keeps dates in UTC
+        and has no site-wide zone, so this is the one people in this database read times in."""
+        admin = self.env.ref('base.user_admin', raise_if_not_found=False)
+        return (admin and admin.tz) or self.env.company.partner_id.tz or 'UTC'
+
+    @api.model
+    def _companies(self):
+        return [{'id': c.id, 'name': c.name, 'currency': c.currency_id.name} for c in self.env['res.company'].sudo().search([])]
+
     # ---------------------------------------------------------------- pairing
     @api.model
     def _action_pair(self, code):
@@ -179,6 +198,8 @@ class HadirPairing(models.AbstractModel):
             'module_version': self._module_version(),
             'modules': self._installed_modules(),
             'company': {'name': company.name, 'currency': company.currency_id.name},
+            'companies': self._companies(),
+            'time_zone': self._time_zone(),
             'credentials': {
                 'ai': {'login': ai.login, 'key': ai_key, 'expires_at': ai_exp.isoformat() + 'Z'},
                 'automation': {'login': bot.login, 'key': bot_key, 'expires_at': bot_exp.isoformat() + 'Z'},
@@ -186,11 +207,16 @@ class HadirPairing(models.AbstractModel):
         }
         if self._mcp():
             payload['mcp'] = self._mcp()
+        # Hadir signs in with these keys while this request is still open: the technical users
+        # and their keys must be committed first, or Odoo's other transaction cannot see them
+        # and every pairing ends in «could not sign in».
+        self._commit_for_hadir()
         try:
             answer = pair(base, payload)
         except HadirError as e:
             self._revoke(ai_id)
             self._revoke(bot_id)
+            self._commit_for_hadir()
             messages = {'code_invalid': _('The code is unknown, expired or already used. Make a new one in Hadir Chat.'),
                         'not_available': _('Odoo is not available on this Hadir Chat workspace yet.'),
                         'credentials_refused': _('Hadir Chat could not sign in with the keys this module made.')}
@@ -206,8 +232,19 @@ class HadirPairing(models.AbstractModel):
                 prev.unlink()
             Store.create({'user_id': user.id, 'role': role, 'apikey_id': key_id, 'expires_at': exp, 'status': 'stored'})
         _logger.info('Hadir Chat paired (replaces %s)', old[0] or 'nothing')
-        self._push_members(first=True)
+        # The pairing is kept before anything else is sent; employees follow in the background,
+        # so a slow or failing member call never undoes or blocks the pairing.
+        self._request_members_sync()
+        self._commit_for_hadir()
         return answer.get('account') or {}
+
+    @api.model
+    def _request_members_sync(self):
+        """Link every employee soon, from the heartbeat job (errors logged there, retried)."""
+        self._set('members_pending', '1')
+        cron = self.env.ref('hadir_chat.cron_hadir_heartbeat', raise_if_not_found=False)
+        if cron:
+            cron.sudo()._trigger()
 
     @api.model
     def _action_unpair(self):
@@ -274,16 +311,19 @@ class HadirPairing(models.AbstractModel):
         if current and not force and not self._due(current):
             return
         key, expires, apikey_id = self._mint(user, 'member')
+        self._commit_for_hadir()        # Hadir may sign in with the key before this request ends
         try:
             answer = self._client().request('PUT', f'/api/v1/hadir/odoo/members/{user.id}/credential',
                                             {'key': key, 'expires_at': expires.isoformat() + 'Z', 'scope': 'rpc'})
         except HadirError:
             self._revoke(apikey_id)     # never left behind when Hadir did not take it
+            self._commit_for_hadir()
             raise
         if answer.get('status') != 'stored':
             self._revoke(apikey_id)
             if current:
                 current.status = answer.get('status') or 'pending'
+            self._commit_for_hadir()
             return
         if current:
             self._revoke(current.apikey_id)       # the old key goes only after Hadir stored the new one
@@ -305,11 +345,13 @@ class HadirPairing(models.AbstractModel):
             swaps.append((rec, role, user, apikey_id, expires))
         if not body:
             return
+        self._commit_for_hadir()        # Hadir signs in with the new keys before storing them
         try:
             answer = self._client().request('PUT', '/api/v1/hadir/odoo/company_credentials', body)
         except HadirError:
             for _rec, _role, _user, apikey_id, _exp in swaps:
                 self._revoke(apikey_id)
+            self._commit_for_hadir()
             raise
         for rec, role, user, apikey_id, expires in swaps:
             if answer.get('status') != 'stored':
@@ -327,7 +369,14 @@ class HadirPairing(models.AbstractModel):
         self._retry_contacts()
         if not self._is_paired():
             return
-        body = {'version': release.major_version, 'module_version': self._module_version(), 'modules': self._installed_modules()}
+        if self._param('members_pending'):
+            try:
+                self._push_members(first=True)
+                self._set('members_pending', False)
+            except Exception as e:  # noqa: BLE001 -- any failure: logged, the flag stays, the next run retries
+                _logger.warning('Hadir Chat could not link employees yet: %s', e)
+        body = {'version': release.major_version, 'module_version': self._module_version(), 'modules': self._installed_modules(),
+                'companies': self._companies(), 'time_zone': self._time_zone()}
         if self._mcp():
             body['mcp'] = self._mcp()
         try:
@@ -353,9 +402,20 @@ class HadirPairing(models.AbstractModel):
         """Queue a hint for after the commit; the engine re-reads every record with its own key."""
         if not records or not self._is_paired():
             return
-        rows = [{'model': model, 'event': event, 'ids': records.ids,
-                 'write_date': fields.Datetime.to_string(max(records.mapped('write_date')) if records.mapped('write_date') else fields.Datetime.now())}]
+        rows = []
+        # One row per company, so the engine reads each record in its own company (multi-company).
+        groups = {}
+        for rec in records:
+            company = rec.company_id if 'company_id' in rec._fields else self.env['res.company']
+            groups.setdefault(company.id or False, (company, self.env[records._name]))
+            groups[company.id or False] = (groups[company.id or False][0], groups[company.id or False][1] | rec)
+        for company, group in groups.values():
+            dates = group.mapped('write_date')
+            rows.append({'model': model, 'event': event, 'ids': group.ids,
+                         'write_date': fields.Datetime.to_string(max(dates) if dates else fields.Datetime.now()),
+                         'company_id': company.id or None, 'company': company.name or None})
         client = self._client()
+        time_zone = self._time_zone()
         bucket = self.env.cr.postcommit.data.setdefault('hadir_chat.events', [])
         first = not bucket
         bucket.extend(rows)
@@ -366,7 +426,8 @@ class HadirPairing(models.AbstractModel):
                 events = self.env.cr.postcommit.data.pop('hadir_chat.events', [])
                 for i in range(0, len(events), EVENTS_PER_CALL):
                     try:
-                        client.request('POST', '/api/v1/hadir/odoo/events', {'events': events[i:i + EVENTS_PER_CALL]}, timeout=HINT_TIMEOUT)
+                        client.request('POST', '/api/v1/hadir/odoo/events',
+                                       {'events': events[i:i + EVENTS_PER_CALL], 'time_zone': time_zone}, timeout=HINT_TIMEOUT)
                     except HadirError as e:
                         # Best effort: the engine also polls by write_date every 5 minutes.
                         _logger.info('Hadir Chat event hint not sent: %s', e)

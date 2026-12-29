@@ -25,10 +25,11 @@ HINT_TIMEOUT = 5
 
 
 def hadir_base(url, test_url=None, suffix=''):
-    """Only Hadir's own https address: ENGINE_URL, or the one test address an
-    administrator put in the Odoo server's configuration file (hadir_chat_engine_url). Anything
-    else, typed in a form or sent as an argument, is refused, so no key leaves for another host."""
-    want = (url or ENGINE_URL + suffix).rstrip('/')
+    """Only Hadir's own https address: the one test address an administrator put in the Odoo
+    server's configuration file (hadir_chat_engine_url) when there is one, else ENGINE_URL.
+    Anything else, typed in a form or sent as an argument, is refused, so no key leaves for
+    another host."""
+    want = (url or (test_url.rstrip('/') if test_url else ENGINE_URL) + suffix).rstrip('/')
     allowed = {(ENGINE_URL + suffix).rstrip('/')}
     if test_url:
         allowed.add((test_url.rstrip('/') + suffix).rstrip('/'))

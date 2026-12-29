@@ -80,9 +80,40 @@ class TestPairAndSend(TransactionCase):
         ai = self.env['hadir.pairing']._ai_user()
         self.assertTrue(ai.has_group('hadir_chat.group_hadir_ai_read'))
         self.assertTrue(ai.share, 'the «حاضر AI» user has no internal user rights')
-        # After pairing, member sync is signed with the pairing secret.
-        members = [c for c in calls if c['path'].endswith('/hadir/odoo/members')]
+        # Employees are not sent inside the pairing request: they follow from the heartbeat job.
+        self.assertFalse([c for c in calls if c['path'].endswith('/hadir/odoo/members')])
+        self.assertEqual(icp_get(self.params, 'hadir_chat.members_pending'), '1')
+        with self.hadir_api() as later:
+            self.env['hadir.pairing']._cron_heartbeat()
+        members = [c for c in later if c['path'].endswith('/hadir/odoo/members')]
         self.assertTrue(members and members[0]['headers'].get('X-hadir-pairing') == 'pair-test-0001')
+        self.assertFalse(icp_get(self.params, 'hadir_chat.members_pending'))
+
+    def test_keys_are_committed_before_hadir_is_called(self):
+        from ..models import hadir_pairing as module
+        events = []
+        Pairing = type(self.env['hadir.pairing'])
+
+        def pair(base, payload, transport=None):
+            events.append('call:pair')
+            return dict(PAIR_ANSWER)
+
+        with patch.object(Pairing, '_commit_for_hadir', lambda self_: events.append('commit')), \
+                patch.object(module, 'pair', pair), self.hadir_api():
+            self.admin_env['hadir.pairing']._action_pair('HOP-TEST-0001')
+        self.assertEqual(events[:2], ['commit', 'call:pair'], 'users and keys committed before Hadir signs in with them')
+        self.assertEqual(events[-1], 'commit', 'the pairing itself is committed before anything else is sent')
+
+    def test_a_refused_pairing_leaves_no_key(self):
+        def refuse(req, timeout=None):
+            import urllib.error, io
+            raise urllib.error.HTTPError(req.full_url, 404, 'Not Found', {}, io.BytesIO(b'{"error_code":"code_invalid"}'))
+        before = self.env['res.users.apikeys'].sudo().search_count([('name', '=like', 'Hadir Chat (%')])
+        with patch('urllib.request.urlopen', refuse), self.assertRaises(Exception):
+            self.admin_env['hadir.pairing']._action_pair('HOP-TEST-0001')
+        after = self.env['res.users.apikeys'].sudo().search_count([('name', '=like', 'Hadir Chat (%')])
+        self.assertEqual(after, before, 'the keys made for a refused pairing are removed')
+        self.assertFalse(icp_get(self.params, 'hadir_chat.pairing_id'))
 
     def test_unpairing_forgets_the_pairing_and_revokes_the_keys(self):
         self._pair()
