@@ -251,8 +251,17 @@ class HadirPairing(models.AbstractModel):
         # The pairing is kept before anything else is sent; employees follow in the background,
         # so a slow or failing member call never undoes or blocks the pairing.
         self._request_members_sync()
+        # Zero setup (owner 12-29): customers flow to Hadir by themselves, existing ones first.
+        if self._param('sync_contacts') in (None, False, ''):
+            self._set('sync_contacts', 'True')
+        self._set('import_cursor', '0')
         self._commit_for_hadir()
         return answer.get('account') or {}
+
+    @api.model
+    def _sync_contacts_on(self):
+        """On by default once connected; off only if an administrator turned it off."""
+        return self._is_paired() and self._param('sync_contacts') not in ('False', '0')
 
     @api.model
     def _store_engine_settings(self, values):
@@ -335,7 +344,14 @@ class HadirPairing(models.AbstractModel):
             return None
         inbox_id = icp_get(params, 'hadir_chat.widget_inbox_id')
         if not inbox_id:
-            return None
+            # Zero setup: the only website channel is used by itself.
+            try:
+                channels = (self._website_config() or {}).get('channels') or []
+            except HadirError:
+                return None
+            if len(channels) != 1:
+                return None
+            inbox_id = channels[0].get('inbox_id')
         def paths(name):
             return [p.strip() for p in (icp_get(params, name) or '').split(',') if p.strip().startswith('/')]
         include, exclude = paths('hadir_chat.widget_include'), paths('hadir_chat.widget_exclude')

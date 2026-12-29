@@ -7,49 +7,52 @@
         <field name="arch" type="xml">
             <xpath expr="//form" position="inside">
                 <app string="Hadir Chat" name="hadir_chat">
-                    <block title="Pairing">
-                        <div class="alert alert-warning" role="alert">
-                            <bdi>«من يتحكم في خادم Odoo يستطيع التصرّف باسم الموظفين المربوطين في حاضر»</bdi><br/>
-                            Whoever controls this Odoo server can act as the employees linked in Hadir Chat. Every reply sent from
-                            Odoo is recorded in Hadir Chat as <bdi>«عبر Odoo»</bdi> with the employee's name.
-                        </div>
-                        <setting string="Pair with Hadir Chat" help="Paste the code from Hadir Chat. The module makes the ⁨«حاضر AI»⁩ (read only) and Hadir automation users and their keys, and sends your employees so Hadir Chat can show who replied from Odoo. What staff may see or do is set in Hadir Chat.">
+                    <block title="Hadir Chat">
+                        <setting string="Connection" help="Paste the code from Hadir Chat («الإعدادات ← التكاملات ← Odoo»). That is all: your customers, orders, invoices and team connect by themselves.">
                             <field name="hadir_paired" invisible="1"/>
+                            <div invisible="not hadir_paired" class="text-success fw-bold">Connected to Hadir Chat</div>
                             <field name="hadir_pairing_code" invisible="hadir_paired" placeholder="HOP-XXXXXXXX"/>
-                            <button name="action_hadir_pair" type="object" string="Pair" class="btn-primary" invisible="hadir_paired"/>
-                            <button name="action_hadir_sync_members" type="object" string="Link every employee to Hadir" class="btn-link" invisible="not hadir_paired"/>
+                            <button name="action_hadir_pair" type="object" string="Connect" class="btn-primary" invisible="hadir_paired"/>
                             <button name="action_hadir_unpair" type="object" string="Disconnect" class="btn-link text-danger" invisible="not hadir_paired"/>
                         </setting>
-                    </block>
-                    <block title="Connection (API key, without pairing)">
-                        <setting string="API key" help="A Hadir Chat API key with the messaging scope, and its signing secret (Settings → «مفاتيح API» in Hadir Chat).">
-                            <field name="hadir_api_key" password="True"/>
-                            <field name="hadir_signing_secret" password="True"/>
-                            <button name="action_hadir_test_connection" type="object" string="Test connection" class="btn-link"/>
-                        </setting>
-                        <setting string="WhatsApp inbox" help="The Hadir Chat WhatsApp inbox that sends messages from Odoo.">
-                            <field name="hadir_default_inbox_id"/>
-                        </setting>
-                        <setting string="Customers" help="Send new and changed customers to Hadir Chat as contacts.">
-                            <field name="hadir_sync_contacts"/>
-                            <button name="action_hadir_import_customers" type="object" string="Send existing customers now"
-                                    class="btn-link" invisible="not hadir_sync_contacts"/>
-                        </setting>
-                    </block>
-                    <block title="Live chat on your website">
-                        <setting string="Hadir Chat live chat" help="Shows the Hadir Chat live chat on your Odoo website pages (needs the Website app). Off until you turn it on. The sales popup («إشعار المبيعات») shows with it when it is on in Hadir Chat.">
+                        <setting string="Show Hadir chat on my website" help="Your website visitors chat with your team in Hadir Chat; the sales popup («إشعار المبيعات») shows with it when it is on in Hadir Chat. Needs the Website app.">
                             <field name="hadir_widget_enabled"/>
+                            <field name="hadir_widget_channel_count" invisible="1"/>
+                            <div invisible="not hadir_widget_enabled or hadir_widget_channel_count &lt; 2">
+                                <field name="hadir_widget_inbox" placeholder="Which website channel"/>
+                            </div>
                         </setting>
-                        <setting string="Website channel" help="The Hadir Chat website channel the chat belongs to." invisible="not hadir_widget_enabled">
-                            <field name="hadir_widget_inbox"/>
+                        <setting string="Show advanced options">
+                            <field name="hadir_show_advanced"/>
                         </setting>
-                        <setting string="Pages" help="Comma-separated paths. «Only on» empty means every page; «never on» wins." invisible="not hadir_widget_enabled">
+                    </block>
+                    <block title="Advanced" invisible="not hadir_show_advanced">
+                        <setting string="Chat on these pages only" help="Paths separated by commas, for example /shop, /contactus. Empty: every page.">
                             <field name="hadir_widget_include" placeholder="/shop, /contactus"/>
+                        </setting>
+                        <setting string="Never show the chat on" help="Paths separated by commas, for example /my.">
                             <field name="hadir_widget_exclude" placeholder="/my"/>
                         </setting>
-                        <setting string="Phones" invisible="not hadir_widget_enabled">
+                        <setting string="Hide the chat on phones">
                             <field name="hadir_widget_hide_on_phones"/>
                         </setting>
+                        <setting string="Send customers to Hadir Chat" help="On by default once connected: new and changed customers appear in Hadir Chat.">
+                            <field name="hadir_sync_contacts"/>
+                            <button name="action_hadir_import_customers" type="object" string="Send existing customers again" class="btn-link"/>
+                        </setting>
+                        <setting string="Team" help="Hadir Chat shows which employee answered from Odoo.">
+                            <button name="action_hadir_sync_members" type="object" string="Send my team again" class="btn-link" invisible="not hadir_paired"/>
+                        </setting>
+                        <setting string="Connect without the code (Odoo Online)" help="Only when you cannot use the code: the access details from Hadir Chat («الإعدادات ← مفاتيح API»).">
+                            <field name="hadir_api_key" password="True"/>
+                            <field name="hadir_signing_secret" password="True"/>
+                            <field name="hadir_default_inbox_id"/>
+                            <button name="action_hadir_test_connection" type="object" string="Check the connection" class="btn-link"/>
+                        </setting>
+                        <div class="alert alert-warning" role="alert">
+                            Anyone who manages this Odoo server can read and answer your Hadir Chat conversations through it.
+                            Replies sent from Odoo show in Hadir Chat as <bdi>«عبر Odoo»</bdi> with the employee's name.
+                        </div>
                     </block>
                 </app>
             </xpath>

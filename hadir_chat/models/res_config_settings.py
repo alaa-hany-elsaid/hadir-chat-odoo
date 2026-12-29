@@ -18,7 +18,24 @@ class ResConfigSettings(models.TransientModel):
     hadir_api_key = fields.Char(string='Hadir Chat API key', config_parameter='hadir_chat.api_key')
     hadir_signing_secret = fields.Char(string='Signing secret', config_parameter='hadir_chat.signing_secret')
     hadir_default_inbox_id = fields.Integer(string='WhatsApp inbox ID', config_parameter='hadir_chat.inbox_id')
-    hadir_sync_contacts = fields.Boolean(string='Send new and changed customers to Hadir Chat', config_parameter='hadir_chat.sync_contacts')
+    hadir_sync_contacts = fields.Boolean(string='Send customers to Hadir Chat', compute='_compute_hadir_sync_contacts',
+                                         inverse='_inverse_hadir_sync_contacts')
+    hadir_show_advanced = fields.Boolean(string='Show advanced options')
+    hadir_widget_channel_count = fields.Integer(compute='_compute_hadir_widget_channel_count')
+
+    def _compute_hadir_sync_contacts(self):
+        on = self.env['hadir.pairing'].sudo()._sync_contacts_on()
+        for rec in self:
+            rec.hadir_sync_contacts = on
+
+    def _inverse_hadir_sync_contacts(self):
+        for rec in self:
+            self.env['hadir.pairing'].sudo()._set('sync_contacts', 'True' if rec.hadir_sync_contacts else 'False')
+
+    def _compute_hadir_widget_channel_count(self):
+        count = len(self._hadir_widget_channels())
+        for rec in self:
+            rec.hadir_widget_channel_count = count
     # Live chat and «إشعار المبيعات» on the Odoo website (owner item 5; contract R9). All OFF by default; the part that
     # puts the script on the pages is the hadir_chat_website module (installed by itself with Website).
     hadir_widget_enabled = fields.Boolean(string='Hadir Chat live chat on the website', config_parameter='hadir_chat.widget_enabled')
@@ -66,8 +83,8 @@ class ResConfigSettings(models.TransientModel):
         _admin(self.env)
         self.env['hadir.pairing']._request_members_sync()
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
-                'params': {'type': 'success', 'title': _('Hadir Chat is linking your employees'),
-                           'message': _('Hadir Chat maps each employee whose Odoo login is their Hadir Chat email; an administrator maps the others in Hadir Chat.'), 'sticky': False}}
+                'params': {'type': 'success', 'title': _('Sending your team to Hadir Chat'),
+                           'message': _('Hadir Chat shows which employee answered from Odoo.'), 'sticky': False}}
 
     def action_hadir_import_customers(self):
         self.ensure_one()

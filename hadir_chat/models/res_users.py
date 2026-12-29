@@ -9,6 +9,6 @@ class ResUsers(models.Model):
     _inherit = 'res.users'
 
     hadir_link_state = fields.Selection(
-        [('mapped', 'Mapped to a Hadir Chat member'), ('unmapped', 'Not mapped')],
+        [('mapped', 'Answers show with this name'), ('unmapped', 'Answers show as your company')],
         string='Hadir Chat', readonly=True, copy=False,
-        help='Who a reply sent from Odoo is attributed to in Hadir Chat. Set in Hadir Chat; it grants nothing.')
+        help='How this person\'s answers sent from Odoo show in Hadir Chat. Set in Hadir Chat.')
