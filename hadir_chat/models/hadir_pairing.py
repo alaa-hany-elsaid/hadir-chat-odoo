@@ -18,6 +18,7 @@ import hashlib
 import logging
 import threading
 from datetime import timedelta
+from urllib.parse import quote
 
 from odoo import _, api, fields, models, release
 from odoo.exceptions import AccessError, UserError
@@ -291,7 +292,9 @@ class HadirPairing(models.AbstractModel):
     def _read_member_states(self):
         """Heartbeat said members_changed: GET members/status?since= and store each employee's link state."""
         since = self._param('members_synced_at') or ''
-        answer = self._client().request('GET', '/api/v1/hadir/odoo/members/status' + (f'?since={since}' if since else ''))
+        if since and 'T' not in since:  # stored by 0.3.0 before this fix as an Odoo datetime string
+            since = since.replace(' ', 'T') + 'Z'
+        answer = self._client().request('GET', '/api/v1/hadir/odoo/members/status' + (f'?since={quote(since)}' if since else ''))
         Users = self.env['res.users'].sudo().with_context(active_test=False)
         for row in answer.get('members') or []:
             user = Users.browse(int(row.get('external_user_id') or 0)).exists()
@@ -299,7 +302,7 @@ class HadirPairing(models.AbstractModel):
                 continue
             user.hadir_link_state = row.get('status') if row.get('status') in LINK_STATES else 'unmapped'
             user.hadir_pending_admin = bool(row.get('pending_admin_confirmation'))
-        self._set('members_synced_at', fields.Datetime.to_string(fields.Datetime.now()))
+        self._set('members_synced_at', fields.Datetime.now().strftime('%Y-%m-%dT%H:%M:%SZ'))
 
     # Contract v4 §E9: the automation user's rights by feature. Reads always; the Billing group (create and post
     # invoices, register payments) only while Hadir says payment links, collections or invoice-on-confirm are on.
