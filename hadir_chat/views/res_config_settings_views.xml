@@ -10,7 +10,8 @@
                     <block title="Hadir Chat">
                         <setting string="Connection" help="Paste the code from Hadir Chat («الإعدادات ← التكاملات ← Odoo»). That is all: your customers, orders, invoices and team connect by themselves.">
                             <field name="hadir_paired" invisible="1"/>
-                            <div invisible="not hadir_paired" class="text-success fw-bold">Connected to Hadir Chat</div>
+                            <div invisible="not hadir_paired" class="text-success fw-bold">✓ Connected to Hadir Chat</div>
+                            <div invisible="hadir_paired" class="text-muted">Not connected: paste the code from Hadir Chat.</div>
                             <field name="hadir_pairing_code" invisible="hadir_paired" placeholder="HOP-XXXXXXXX"/>
                             <button name="action_hadir_pair" type="object" string="Connect" class="btn-primary" invisible="hadir_paired"/>
                             <button name="action_hadir_unpair" type="object" string="Disconnect" class="btn btn-outline-danger btn-sm mt-2" invisible="not hadir_paired"
