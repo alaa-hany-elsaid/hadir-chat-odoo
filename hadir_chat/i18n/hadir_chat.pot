@@ -1101,3 +1101,10 @@ msgstr ""
 #: model:ir.model.fields,help:hadir_chat.field_hadir_member_key__apikey_id
 msgid "res.users.apikeys id, revoked when replaced"
 msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "This template needs the document: tick «Attach the document (PDF)»."
+msgstr ""

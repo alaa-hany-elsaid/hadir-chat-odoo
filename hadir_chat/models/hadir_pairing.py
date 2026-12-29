@@ -445,6 +445,7 @@ class HadirPairing(models.AbstractModel):
         body.update({'user': self.env.user.id, 'idempotency_key': secrets.token_hex(16), **self._check_send(record)})
         messages = {'not_customer_document': _('Only a confirmed customer document can be sent from Odoo.'),
                     'record_not_this_customer': _('This document is not for this conversation\'s customer.'),
+                    'document_required': _('This template needs the document: tick «Attach the document (PDF)».'),
                     'not_allowed': _('Hadir Chat does not allow this for your account.'),
                     'blocked': _('Stopped: ask a Hadir Chat administrator.'), 'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'),
                     'not_found': _('Hadir Chat cannot find this document yet; try again in a minute.')}
