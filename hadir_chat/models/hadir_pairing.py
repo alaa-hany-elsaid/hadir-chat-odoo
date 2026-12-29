@@ -27,6 +27,7 @@ _logger = logging.getLogger(__name__)
 
 KEY_DAYS = 90            # Odoo keys last at most three months
 ROTATE_BEFORE = 7        # mint a new key 7 days before expiry, or at 80 % of its life
+LINK_STATES = ('linked', 'pending_confirmation', 'unlinked')
 MEMBERS_PER_CALL = 500
 EVENTS_PER_CALL = 100
 AI_LOGIN = 'hadir.ai'
@@ -274,8 +275,11 @@ class HadirPairing(models.AbstractModel):
     # ---------------------------------------------------------------- members
     @api.model
     def _member_row(self, user):
-        return {'external_user_id': user.id, 'login': user.login, 'email': user.email or (user.login if '@' in (user.login or '') else ''),
-                'name': user.name, 'active': bool(user.active), 'internal': not user.share}
+        """The employee as Hadir links them: by the Odoo user id and LOGIN, confirmed by the employee inside
+        Hadir (contract v3). The email is sent for display only: anyone who can edit a user can change it,
+        so it must never decide whose Hadir account an Odoo employee becomes."""
+        return {'external_user_id': user.id, 'login': user.login, 'match_by': 'login',
+                'display_email': user.email or '', 'name': user.name, 'active': bool(user.active), 'internal': not user.share}
 
     @api.model
     def _push_members(self, users=None, first=False):
@@ -297,6 +301,7 @@ class HadirPairing(models.AbstractModel):
                 user = Users.browse(int(row.get('external_user_id') or 0)).exists()
                 if not user:
                     continue
+                user.sudo().hadir_link_state = row.get('status') if row.get('status') in LINK_STATES else 'unlinked'
                 if row.get('status') == 'linked' and user.active and user.hadir_key_opt_in:
                     self._push_member_key(user)
                 elif row.get('status') == 'unlinked' or not user.active or not user.hadir_key_opt_in:

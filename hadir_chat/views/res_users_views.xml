@@ -8,6 +8,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='tz']" position="after">
                 <field name="hadir_key_opt_in" readonly="0"/>
+                <field name="hadir_link_state" readonly="1"/>
             </xpath>
         </field>
     </record>

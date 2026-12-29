@@ -9,6 +9,10 @@ class ResUsers(models.Model):
 
     _inherit = 'res.users'
 
+    hadir_link_state = fields.Selection(
+        [('linked', 'Linked'), ('pending_confirmation', 'Waiting for your confirmation in Hadir Chat'), ('unlinked', 'Not linked')],
+        string='Hadir Chat link', readonly=True, copy=False,
+        help='Hadir Chat links an employee by their Odoo login, and the employee confirms the link inside Hadir Chat.')
     hadir_key_opt_in = fields.Boolean(
         string='Use Hadir Chat with my Odoo access',
         help='Hadir Chat may act in Odoo as you (your own access rights) when you work from Hadir Chat. '
@@ -17,7 +21,7 @@ class ResUsers(models.Model):
 
     @property
     def SELF_READABLE_FIELDS(self):
-        return super().SELF_READABLE_FIELDS + ['hadir_key_opt_in']
+        return super().SELF_READABLE_FIELDS + ['hadir_key_opt_in', 'hadir_link_state']
 
     @property
     def SELF_WRITEABLE_FIELDS(self):
