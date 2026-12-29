@@ -447,7 +447,7 @@ class HadirPairing(models.AbstractModel):
                     'record_not_this_customer': _('This document is not for this conversation\'s customer.'),
                     'document_required': _('This template needs the document: tick «Attach the document (PDF)».'),
                     'not_allowed': _('Hadir Chat does not allow this for your account.'),
-                    'blocked': _('Stopped: ask a Hadir Chat administrator.'), 'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'),
+                    'blocked': _('Stopped: ask a Hadir Chat administrator.'), 'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'), 'no_gateway': _('Payment links are not set up in Hadir Chat yet.'), 'unavailable': _('Odoo did not answer Hadir Chat in time; try again in a minute.'),
                     'not_found': _('Hadir Chat cannot find this document yet; try again in a minute.')}
         try:
             answer = self.sudo()._client().request('POST', path, body)
