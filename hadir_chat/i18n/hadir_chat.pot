@@ -1115,3 +1115,10 @@ msgstr ""
 #: code:addons/hadir_chat/wizard/hadir_send_message.py:0
 msgid "Odoo did not answer Hadir Chat in time; try again in a minute."
 msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Odoo refused to let Hadir Chat read this document."
+msgstr ""

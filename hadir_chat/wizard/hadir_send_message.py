@@ -132,6 +132,7 @@ class HadirSendMessage(models.TransientModel):
             'not_customer_document': _('Only a confirmed customer document can be sent from Odoo.'),
             'record_not_this_customer': _('This document is not for this conversation\'s customer.'),
                     'unavailable': _('Odoo did not answer Hadir Chat in time; try again in a minute.'),
+            'system_refused': _('Odoo refused to let Hadir Chat read this document.'),
             'document_required': _('This template needs the document: tick «Attach the document (PDF)».'),
             'not_allowed': _('Hadir Chat does not allow this for your account.'),
             'blocked': _('Stopped: ask a Hadir Chat administrator.'),

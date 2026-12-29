@@ -120,10 +120,15 @@ class HadirPairing(models.AbstractModel):
         if taken and taken != known:
             raise UserError(_('An Odoo user with the login %s already exists and was not made by this module. '
                               'Rename or remove it, then pair again.', login))
+        # Every company of the database (contract: one pairing covers all of them): a technical user in one company
+        # only is refused the other companies' invoices by Odoo's multi-company rules (found 2026-12-29, invoice 46).
+        companies = self.env['res.company'].sudo().search([])
+        company_vals = {'company_ids': [(6, 0, companies.ids)]}
         if known:
-            known.write({field: [(6, 0, group_ids)], 'active': True})
+            known.write({field: [(6, 0, group_ids)], 'active': True, **company_vals})
             return known
-        user = Users.create({'login': login, 'name': name, field: [(6, 0, group_ids)]})
+        user = Users.create({'login': login, 'name': name, field: [(6, 0, group_ids)], **company_vals,
+                             'company_id': self.env.company.id if self.env.company in companies else companies[:1].id})
         self._set(param, str(user.id))
         return user
 
@@ -142,6 +147,14 @@ class HadirPairing(models.AbstractModel):
         for xmlid in ('sales_team.group_sale_salesman_all_leads', 'stock.group_stock_user', 'account.group_account_readonly'):
             groups.append(ref(xmlid, raise_if_not_found=False))
         return self._technical_user(BOT_LOGIN, 'Hadir Chat', groups, 'bot_user_id')
+
+    @api.model
+    def _technical_companies(self):
+        """From the heartbeat: a company added after pairing is covered too."""
+        companies = self.env['res.company'].sudo().search([])
+        for user in self.env['res.users'].sudo().browse(self._technical_ids()).exists():
+            if set(companies.ids) - set(user.company_ids.ids):
+                user.write({'company_ids': [(6, 0, companies.ids)]})
 
     @api.model
     def _technical_ids(self):
@@ -447,7 +460,7 @@ class HadirPairing(models.AbstractModel):
                     'record_not_this_customer': _('This document is not for this conversation\'s customer.'),
                     'document_required': _('This template needs the document: tick «Attach the document (PDF)».'),
                     'not_allowed': _('Hadir Chat does not allow this for your account.'),
-                    'blocked': _('Stopped: ask a Hadir Chat administrator.'), 'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'), 'no_gateway': _('Payment links are not set up in Hadir Chat yet.'), 'unavailable': _('Odoo did not answer Hadir Chat in time; try again in a minute.'),
+                    'blocked': _('Stopped: ask a Hadir Chat administrator.'), 'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'), 'no_gateway': _('Payment links are not set up in Hadir Chat yet.'), 'unavailable': _('Odoo did not answer Hadir Chat in time; try again in a minute.'), 'system_refused': _('Odoo refused to let Hadir Chat read this document.'),
                     'not_found': _('Hadir Chat cannot find this document yet; try again in a minute.')}
         try:
             answer = self.sudo()._client().request('POST', path, body)
@@ -593,6 +606,7 @@ class HadirPairing(models.AbstractModel):
         self._retry_contacts()
         if not self._is_paired():
             return
+        self._technical_companies()
         if self._param('members_pending'):
             try:
                 self._push_members(first=True)

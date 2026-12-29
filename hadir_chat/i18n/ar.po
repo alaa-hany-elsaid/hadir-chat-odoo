@@ -1077,3 +1077,10 @@ msgstr "هذا القالب يحتاج المستند: فعّل «أرفق ال�
 #: code:addons/hadir_chat/wizard/hadir_send_message.py:0
 msgid "Odoo did not answer Hadir Chat in time; try again in a minute."
 msgstr "لم يردّ Odoo على حاضر شات في الوقت المناسب، حاول بعد دقيقة."
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Odoo refused to let Hadir Chat read this document."
+msgstr "رفض Odoo أن يقرأ حاضر شات هذا المستند."
