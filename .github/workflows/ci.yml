@@ -1,8 +1,6 @@
 name: ci
-# Manual only while the repo is private: GitHub Actions minutes are not
-# available for private repos on this account. Run `python3 tools/test_client.py` locally; switch
-# back to push/pull_request when the repo is made public.
-on: { workflow_dispatch: {} }
+# Public since 2026-12-29: runs on every push and pull request.
+on: { push: {}, pull_request: {}, workflow_dispatch: {} }
 permissions: { contents: read }
 jobs:
   test:
@@ -13,3 +11,4 @@ jobs:
         with: { python-version: '3.12' }
       - run: python3 -m py_compile hadir_chat/models/*.py hadir_chat/wizard/*.py
       - run: python3 tools/test_client.py
+      - run: python3 tools/check_description.py
