@@ -40,6 +40,21 @@ AI_LOGIN = 'hadir.ai'
 BOT_LOGIN = 'hadir.bot'
 
 
+def hadir_time(iso, tz, date_only=False):
+    """dd/mm/yyyy hh:mm of an ISO 8601 time in the zone `tz` (no seconds); the text as is if it is not a time."""
+    if not iso:
+        return ''
+    try:
+        from datetime import datetime, timezone
+        import pytz
+        moment = datetime.fromisoformat(str(iso).replace('Z', '+00:00'))
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return moment.astimezone(pytz.timezone(tz or 'UTC')).strftime('%d/%m/%Y' if date_only else '%d/%m/%Y %H:%M')
+    except (ValueError, TypeError, pytz.UnknownTimeZoneError):
+        return str(iso)
+
+
 class HadirMemberKey(models.Model):
     """The API key the module minted for one Odoo user and pushed to Hadir Chat."""
 
@@ -459,6 +474,8 @@ class HadirPairing(models.AbstractModel):
         messages = {'not_customer_document': _('Only a confirmed customer document can be sent from Odoo.'),
                     'record_not_this_customer': _('This document is not for this conversation\'s customer.'),
                     'document_required': _('This template needs the document: tick «Attach the document (PDF)».'),
+                    'params_mismatch': _('The number of template values is not right.'),
+                    'template_not_found': _('The template does not exist or is not approved.'),
                     'not_allowed': _('Hadir Chat does not allow this for your account.'),
                     'blocked': _('Stopped: ask a Hadir Chat administrator.'), 'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'), 'no_gateway': _('Payment links are not set up in Hadir Chat yet.'), 'unavailable': _('Odoo did not answer Hadir Chat in time; try again in a minute.'), 'system_refused': _('Odoo refused to let Hadir Chat read this document.'),
                     'not_found': _('Hadir Chat cannot find this document yet; try again in a minute.')}
@@ -469,21 +486,15 @@ class HadirPairing(models.AbstractModel):
         title = _('Link for the customer to accept the quotation') if kind == 'accept' else _('Link for the customer to pay')
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
                 'params': {'type': 'success', 'sticky': True, 'title': title,
-                           'message': _('%s — valid until %s. Send it with the WhatsApp button.', '%s', self._local_time(answer.get('expires_at'))),
+                           'message': _('%s — valid until the end of %s. Send it with the WhatsApp button.', '%s',
+                                        hadir_time(answer.get('expires_at'), self._time_zone(), date_only=True)),
                            'links': [{'label': _('Open the link'), 'url': answer.get('url') or ''}]}}
 
     @api.model
-    def _local_time(self, iso):
-        """An engine time (ISO 8601) in this user's time zone and language, for a message."""
-        if not iso:
-            return ''
-        try:
-            from datetime import datetime, timezone
-            from odoo.tools.misc import format_datetime
-            moment = datetime.fromisoformat(str(iso).replace('Z', '+00:00')).astimezone(timezone.utc).replace(tzinfo=None)
-            return format_datetime(self.env, moment, dt_format='short')
-        except (ValueError, TypeError):
-            return str(iso)
+    def _local_time(self, iso, tz=None):
+        """An engine time (ISO 8601) as dd/mm/yyyy hh:mm in a time zone (default: the merchant's, the one the
+        heartbeat reports), the same format the ERPNext app shows. Callers isolate it left-to-right."""
+        return hadir_time(iso, tz or self._time_zone())
 
     @api.model
     def _request_members_sync(self):

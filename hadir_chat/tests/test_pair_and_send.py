@@ -129,13 +129,13 @@ class TestPairAndSend(TransactionCase):
     def test_settings_are_saved_and_read_back(self):
         settings = self.admin_env['res.config.settings'].create({
             'hadir_api_key': 'test-key', 'hadir_signing_secret': 'test-secret',
-            'hadir_default_inbox_id': 7, 'hadir_sync_contacts': True,
+            'hadir_default_inbox_id': '7', 'hadir_sync_contacts': True,
         })
         settings.execute()
         self.assertEqual(icp_get(self.params, 'hadir_chat.api_key'), 'test-key')
         self.assertEqual(int(icp_get(self.params, 'hadir_chat.inbox_id') or 0), 7)
         again = self.admin_env['res.config.settings'].create({})
-        self.assertEqual(again.hadir_default_inbox_id, 7)
+        self.assertEqual(again.hadir_default_inbox_id, '7')
         self.assertFalse(again.hadir_sync_contacts, 'customers go to Hadir Chat only through a pairing')
         self._pair()
         self.assertTrue(self.admin_env['res.config.settings'].create({}).hadir_sync_contacts, 'on by default once connected')

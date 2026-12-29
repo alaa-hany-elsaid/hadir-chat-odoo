@@ -10,6 +10,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from ..models.hadir_client import HadirError
+from ..models.hadir_pairing import hadir_time
 
 
 class HadirConversationsOption(models.TransientModel):
@@ -99,6 +100,8 @@ class HadirConversations(models.TransientModel):
                 continue
             answer = rec._call('GET', f'/api/v1/hadir/odoo/threads/{int(rec.thread_id.conversation)}/messages?user={rec.env.user.id}')
             rows = []
+            tz = rec.env.user.tz or rec.env['hadir.pairing'].sudo()._time_zone()
+            when = lambda iso: hadir_time(iso, tz)  # noqa: E731
             for m in reversed(answer.get('messages') or []):
                 who = html.escape((m.get('sender') or {}).get('name') or '')
                 text = html.escape(m.get('content') or '').replace('\n', '<br/>')
@@ -107,7 +110,7 @@ class HadirConversations(models.TransientModel):
                 side = {'in': 'start', 'out': 'end', 'note': 'end'}.get(m.get('direction'), 'start')
                 border = '#e3e0da' if m.get('direction') == 'in' else ('#F1971F' if m.get('direction') == 'note' else '#0B7A70')
                 rows.append(f'<div style="text-align:{side};margin:6px 0"><div style="display:inline-block;max-width:80%;border:1px solid {border};'
-                            f'border-radius:10px;padding:6px 10px;text-align:start"><small><bdi>{who}</bdi> · {html.escape(m.get("created_at") or "")}</small>'
+                            f'border-radius:10px;padding:6px 10px;text-align:start"><small><bdi>{who}</bdi> · <bdi dir="ltr">{html.escape(when(m.get("created_at")))}</bdi></small>'
                             f'<div dir="auto">{text}{files}</div></div></div>')
             rec.messages_html = ''.join(rows) or '<p>%s</p>' % html.escape(_('No messages yet.'))
 

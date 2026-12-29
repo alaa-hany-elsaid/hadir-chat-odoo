@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo import _, fields, models
-from odoo.exceptions import AccessError, UserError
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import config
 
 from .hadir_client import HadirClient, HadirError, hadir_base
@@ -17,7 +17,8 @@ class ResConfigSettings(models.TransientModel):
 
     hadir_api_key = fields.Char(string='Hadir Chat API key', config_parameter='hadir_chat.api_key')
     hadir_signing_secret = fields.Char(string='Signing secret', config_parameter='hadir_chat.signing_secret')
-    hadir_default_inbox_id = fields.Integer(string='WhatsApp inbox ID', config_parameter='hadir_chat.inbox_id')
+    # Text, not a number: an Integer settings field shows 0 when nothing is set (owner, RTL review 2026-12-29).
+    hadir_default_inbox_id = fields.Char(string='WhatsApp inbox ID', config_parameter='hadir_chat.inbox_id')
     hadir_sync_contacts = fields.Boolean(string='Send customers to Hadir Chat', compute='_compute_hadir_sync_contacts',
                                          inverse='_inverse_hadir_sync_contacts')
     hadir_show_advanced = fields.Boolean(string='Show advanced options')
@@ -37,6 +38,12 @@ class ResConfigSettings(models.TransientModel):
             # Set by hand: from now on Hadir's recommended button never changes it.
             pairing._set('widget_set_by_hand', '1')
     hadir_widget_channel_count = fields.Integer(compute='_compute_hadir_widget_channel_count')
+
+    @api.constrains('hadir_default_inbox_id')
+    def _check_hadir_default_inbox_id(self):
+        for rec in self:
+            if rec.hadir_default_inbox_id and not rec.hadir_default_inbox_id.strip().isdigit():
+                raise ValidationError(_('The WhatsApp channel number is digits only, as Hadir Chat shows it.'))
 
     def _compute_hadir_sync_contacts(self):
         on = self.env['hadir.pairing'].sudo()._sync_contacts_on()

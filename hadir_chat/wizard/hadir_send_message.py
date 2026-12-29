@@ -134,11 +134,15 @@ class HadirSendMessage(models.TransientModel):
                     'unavailable': _('Odoo did not answer Hadir Chat in time; try again in a minute.'),
             'system_refused': _('Odoo refused to let Hadir Chat read this document.'),
             'document_required': _('This template needs the document: tick «Attach the document (PDF)».'),
+                    'params_mismatch': _('The number of template values is not right.'),
+                    'template_not_found': _('The template does not exist or is not approved.'),
             'not_allowed': _('Hadir Chat does not allow this for your account.'),
             'blocked': _('Stopped: ask a Hadir Chat administrator.'),
         }
         try:
             self.env['hadir.pairing'].sudo()._client().request('POST', '/api/v1/hadir/odoo/messages', body)
         except HadirError as e:
+            if e.code == 'params_mismatch' and e.details.get('expected') is not None:
+                raise UserError(_('The number of template values is not right (%s needed).', e.details['expected'])) from None
             raise UserError(messages.get(e.code, _('Hadir Chat did not send it (%s).', e.code or e.status))) from None
         return {'type': 'ir.actions.act_window_close'}
