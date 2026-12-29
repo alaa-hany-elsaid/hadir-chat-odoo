@@ -12,3 +12,6 @@ access_hadir_ai_account_move,hadir ai account.move (customer invoices),account.m
 access_hadir_ai_res_partner,hadir ai res.partner,res.partner,hadir_chat.group_hadir_ai_read,r,
 access_hadir_ai_res_currency,hadir ai res.currency,res.currency,hadir_chat.group_hadir_ai_read,r,
 access_hadir_conversations_option_send,hadir.conversations.option send,hadir.conversations.option,hadir_chat.group_hadir_send,cru,
+access_hadir_automation_payment_transaction,payment.transaction hadir automation,payment.transaction,hadir_chat.group_hadir_automation,r,
+access_hadir_automation_payment_provider,payment.provider hadir automation,payment.provider,hadir_chat.group_hadir_automation,r,
+access_hadir_automation_payment_method,payment.method hadir automation,payment.method,hadir_chat.group_hadir_automation,r,

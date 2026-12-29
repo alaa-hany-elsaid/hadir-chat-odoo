@@ -159,17 +159,24 @@ class HadirPairing(models.AbstractModel):
         ref = self.env.ref
         groups = [ref('base.group_user')]
         # Reads for the engine's background work; accounting writes only by feature (_apply_automation_rights).
-        for xmlid in ('sales_team.group_sale_salesman_all_leads', 'stock.group_stock_user', 'account.group_account_readonly'):
+        for xmlid in ('sales_team.group_sale_salesman_all_leads', 'stock.group_stock_user', 'account.group_account_readonly',
+                      'hadir_chat.group_hadir_automation'):
             groups.append(ref(xmlid, raise_if_not_found=False))
         return self._technical_user(BOT_LOGIN, 'Hadir Chat', groups, 'bot_user_id')
 
     @api.model
     def _technical_companies(self):
-        """From the heartbeat: a company added after pairing is covered too."""
+        """From the heartbeat: a company added after pairing is covered too, and the bot keeps its groups."""
         companies = self.env['res.company'].sudo().search([])
         for user in self.env['res.users'].sudo().browse(self._technical_ids()).exists():
             if set(companies.ids) - set(user.company_ids.ids):
                 user.write({'company_ids': [(6, 0, companies.ids)]})
+        # A bot made before 0.3.0 gets «Hadir Automation» (payment reads) once.
+        bot = self.env['res.users'].sudo().browse(int(self._param('bot_user_id') or 0)).exists()
+        group = self.env.ref('hadir_chat.group_hadir_automation', raise_if_not_found=False)
+        key = 'group_ids' if 'group_ids' in bot._fields else 'groups_id'
+        if bot and group and group not in bot[key]:
+            bot.write({key: [(4, group.id)]})
 
     @api.model
     def _technical_ids(self):

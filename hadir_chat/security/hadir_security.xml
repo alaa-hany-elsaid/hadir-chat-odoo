@@ -12,4 +12,11 @@
         <field name="name">Hadir Chat: send WhatsApp</field>
     </record>
 
+    <!-- «Hadir Automation»: only the module's own automation user (hadir.bot). Read on payment transactions,
+         providers and methods, so Hadir Chat can tell cash on delivery from paid online (contract A, 2026-12-29);
+         Odoo itself keeps those for administrators. Company rules still apply. -->
+    <record id="group_hadir_automation" model="res.groups">
+        <field name="name">Hadir Automation</field>
+    </record>
+
 </odoo>
