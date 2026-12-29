@@ -30,9 +30,17 @@ class HadirSendMessage(models.TransientModel):
     template_params = fields.Text(default='{}', help='JSON, e.g. {"1": "S00042"}')
     # Connected with the code (contract R10): the channel and template come from Hadir Chat, the PDF from Odoo itself.
     paired = fields.Boolean(compute='_compute_paired')
-    send_option = fields.Selection(selection='_send_options', string='Send')
+    send_option = fields.Selection(selection='_send_options', string='Send',
+                                   default=lambda self: next(iter(self._send_options()), (False,))[0])
+    send_is_template = fields.Boolean(compute='_compute_send_is_template')
     values_text = fields.Text(string='Values', help='One per line, in order: {{1}}, {{2}}, ...')
     attach_document = fields.Boolean(string='Attach the document (PDF)', default=lambda self: self.env.context.get('default_res_model') in DOC_MODELS)
+
+    @api.depends('send_option')
+    def _compute_send_is_template(self):
+        # The view cannot call string methods: the browser evaluates it.
+        for rec in self:
+            rec.send_is_template = bool(rec.send_option) and not rec.send_option.endswith('|')
 
     def _compute_paired(self):
         paired = self.env['hadir.pairing'].sudo()._is_paired()

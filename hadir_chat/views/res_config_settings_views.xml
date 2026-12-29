@@ -29,10 +29,10 @@
                     </block>
                     <block title="Advanced" invisible="not hadir_show_advanced">
                         <setting string="Chat on these pages only" help="Paths separated by commas, for example /shop, /contactus. Empty: every page.">
-                            <field name="hadir_widget_include" placeholder="/shop, /contactus"/>
+                            <field name="hadir_widget_include" class="o_hadir_ltr" placeholder="/shop, /contactus"/>
                         </setting>
                         <setting string="Never show the chat on" help="Paths separated by commas, for example /my.">
-                            <field name="hadir_widget_exclude" placeholder="/my"/>
+                            <field name="hadir_widget_exclude" class="o_hadir_ltr" placeholder="/my"/>
                         </setting>
                         <setting string="Hide the chat on phones">
                             <field name="hadir_widget_hide_on_phones"/>
@@ -45,9 +45,18 @@
                             <button name="action_hadir_sync_members" type="object" string="Send my team again" class="btn-link" invisible="not hadir_paired"/>
                         </setting>
                         <setting string="Connect without the code (Odoo Online)" help="Only when you cannot use the code: the access details from Hadir Chat («الإعدادات ← مفاتيح API»).">
-                            <field name="hadir_api_key" password="True"/>
-                            <field name="hadir_signing_secret" password="True"/>
-                            <field name="hadir_default_inbox_id"/>
+                            <div class="row mt-2">
+                                <label for="hadir_api_key" string="Access key" class="col-lg-4 o_light_label"/>
+                                <field name="hadir_api_key" password="True" class="col-lg-8 o_hadir_ltr"/>
+                            </div>
+                            <div class="row">
+                                <label for="hadir_signing_secret" string="Second key" class="col-lg-4 o_light_label"/>
+                                <field name="hadir_signing_secret" password="True" class="col-lg-8 o_hadir_ltr"/>
+                            </div>
+                            <div class="row">
+                                <label for="hadir_default_inbox_id" string="WhatsApp channel number" class="col-lg-4 o_light_label"/>
+                                <field name="hadir_default_inbox_id" class="col-lg-8 o_hadir_ltr"/>
+                            </div>
                             <button name="action_hadir_test_connection" type="object" string="Check the connection" class="btn-link"/>
                         </setting>
                         <div class="alert alert-warning" role="alert">

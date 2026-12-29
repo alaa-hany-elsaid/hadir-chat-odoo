@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0-20261223\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 19:58+0000\n"
-"PO-Revision-Date: 2026-12-29 19:58+0000\n"
+"POT-Creation-Date: 2026-12-29 21:08+0000\n"
+"PO-Revision-Date: 2026-12-29 21:08+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -19,6 +19,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/hadir_chat/models/res_config_settings.py:0
 msgid "%s customers are being sent to Hadir Chat in the background."
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "%s unread"
 msgstr ""
 
 #. module: hadir_chat
@@ -41,6 +47,16 @@ msgstr ""
 #. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
 msgid "/shop, /contactus"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model,name:hadir_chat.model_hadir_conversations_option
+msgid "A Hadir Chat conversation to pick"
+msgstr ""
+
+#. module: hadir_chat
+#: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
+msgid "Access key"
 msgstr ""
 
 #. module: hadir_chat
@@ -178,8 +194,15 @@ msgid "Contact"
 msgstr ""
 
 #. module: hadir_chat
-#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__thread
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__thread_id
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__conversation
 msgid "Conversation"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Conversation %s"
 msgstr ""
 
 #. module: hadir_chat
@@ -194,6 +217,7 @@ msgstr ""
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__create_uid
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__create_uid
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__create_uid
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__create_uid
 msgid "Created by"
@@ -201,6 +225,7 @@ msgstr ""
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__create_date
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__create_date
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__create_date
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__create_date
 msgid "Created on"
@@ -216,6 +241,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:hadir_chat.field_account_move_line__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_account_payment__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__display_name
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_pairing__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__display_name
@@ -316,7 +342,9 @@ msgstr ""
 
 #. module: hadir_chat
 #. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
 #: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
 msgid "Hadir Chat does not allow this for your account."
 msgstr ""
 
@@ -410,6 +438,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:hadir_chat.field_account_move_line__id
 #: model:ir.model.fields,field_description:hadir_chat.field_account_payment__id
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__id
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__id
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__id
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_pairing__id
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__id
@@ -441,6 +470,7 @@ msgstr ""
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__write_uid
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__write_uid
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__write_uid
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__write_uid
 msgid "Last Updated by"
@@ -448,6 +478,7 @@ msgstr ""
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__write_date
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__write_date
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__write_date
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__write_date
 msgid "Last Updated on"
@@ -483,6 +514,11 @@ msgstr ""
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__mode
 msgid "Mode"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__name
+msgid "Name"
 msgstr ""
 
 #. module: hadir_chat
@@ -532,6 +568,13 @@ msgstr ""
 
 #. module: hadir_chat
 #. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Only a confirmed customer document can be sent from Odoo."
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
 #: code:addons/hadir_chat/models/res_config_settings.py:0
 msgid "Only an administrator can change the Hadir Chat connection."
 msgstr ""
@@ -556,8 +599,19 @@ msgstr ""
 
 #. module: hadir_chat
 #. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Open"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
 #: code:addons/hadir_chat/models/hadir_pairing.py:0
 msgid "Open the link"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__option_ids
+msgid "Option"
 msgstr ""
 
 #. module: hadir_chat
@@ -677,6 +731,12 @@ msgid "Res Model"
 msgstr ""
 
 #. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Resolved"
+msgstr ""
+
+#. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__role
 msgid "Role"
 msgstr ""
@@ -687,10 +747,20 @@ msgid "Sales Order"
 msgstr ""
 
 #. module: hadir_chat
+#: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
+msgid "Second key"
+msgstr ""
+
+#. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__send_option
 #: model_terms:ir.ui.view,arch_db:hadir_chat.hadir_send_message_view_form
 #: model_terms:ir.ui.view,arch_db:hadir_chat.view_hadir_conversations_form
 msgid "Send"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__send_is_template
+msgid "Send Is Template"
 msgstr ""
 
 #. module: hadir_chat
@@ -742,6 +812,11 @@ msgid "Sending your team to Hadir Chat"
 msgstr ""
 
 #. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__sequence
+msgid "Sequence"
+msgstr ""
+
+#. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
 msgid "Show Hadir chat on my website"
 msgstr ""
@@ -758,8 +833,27 @@ msgid "Signing secret"
 msgstr ""
 
 #. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Snoozed"
+msgstr ""
+
+#. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__status
 msgid "Status"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields.selection,name:hadir_chat.selection__res_users__hadir_link_state__blocked
+msgid "Stopped: ask a Hadir Chat administrator"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Stopped: ask a Hadir Chat administrator."
 msgstr ""
 
 #. module: hadir_chat
@@ -876,6 +970,13 @@ msgstr ""
 
 #. module: hadir_chat
 #. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "This document is not for this conversation's customer."
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
 #: code:addons/hadir_chat/wizard/hadir_send_message.py:0
 msgid ""
 "This template cannot carry the PDF. Choose a template with a document, or "
@@ -905,6 +1006,17 @@ msgid "Values"
 msgstr ""
 
 #. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Waiting"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_res_users__hadir_pending_admin
+msgid "Waiting for a Hadir Chat administrator to confirm"
+msgstr ""
+
+#. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_res_config_settings__hadir_widget_inbox
 msgid "Website channel"
 msgstr ""
@@ -920,6 +1032,11 @@ msgstr ""
 #. module: hadir_chat
 #: model:ir.module.module,shortdesc:base.module_hadir_chat
 msgid "WhatsApp Inbox Connector"
+msgstr ""
+
+#. module: hadir_chat
+#: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
+msgid "WhatsApp channel number"
 msgstr ""
 
 #. module: hadir_chat
@@ -941,6 +1058,11 @@ msgstr ""
 #. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
 msgid "Which website channel"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__wizard_id
+msgid "Wizard"
 msgstr ""
 
 #. module: hadir_chat

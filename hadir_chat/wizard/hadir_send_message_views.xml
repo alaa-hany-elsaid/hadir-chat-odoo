@@ -6,14 +6,15 @@
         <field name="arch" type="xml">
             <form string="Send WhatsApp">
                 <field name="paired" invisible="1"/>
+                <field name="send_is_template" invisible="1"/>
                 <group>
                     <field name="partner_id"/>
-                    <field name="phone"/>
+                    <field name="phone" class="o_hadir_ltr"/>
                     <field name="send_option" invisible="not paired"/>
                     <field name="mode" widget="radio" invisible="paired"/>
-                    <field name="text" invisible="(paired and send_option and not send_option.endswith('|')) or (not paired and mode != 'text')"
+                    <field name="text" invisible="(paired and send_is_template) or (not paired and mode != 'text')"
                            placeholder="Your message (within 24 hours of the customer's last message)"/>
-                    <field name="values_text" invisible="not paired or not send_option or send_option.endswith('|')"/>
+                    <field name="values_text" invisible="not paired or not send_is_template"/>
                     <field name="attach_document" invisible="not paired"/>
                     <field name="template_name" invisible="paired or mode != 'template'"/>
                     <field name="template_language" invisible="paired or mode != 'template'"/>

@@ -7,7 +7,7 @@
             <form string="Hadir conversations">
                 <group>
                     <field name="partner_id"/>
-                    <field name="thread"/>
+                    <field name="thread_id" options="{'no_create': True, 'no_open': True}"/>
                 </group>
                 <field name="messages_html" nolabel="1"/>
                 <group>

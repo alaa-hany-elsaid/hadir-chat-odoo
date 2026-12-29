@@ -6,12 +6,12 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0-20261223\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 19:58+0000\n"
+"POT-Creation-Date: 2026-12-29 21:08+0000\n"
 "PO-Revision-Date: 2026-12-29 19:58+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
-"MIME-Version: 1.0\n"
 "Language: ar\n"
+"MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
@@ -21,6 +21,12 @@ msgstr ""
 #: code:addons/hadir_chat/models/res_config_settings.py:0
 msgid "%s customers are being sent to Hadir Chat in the background."
 msgstr "يُرسَل %s عميلًا إلى حاضر شات في الخلفية."
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "%s unread"
+msgstr "%s غير مقروءة"
 
 #. module: hadir_chat
 #. odoo-python
@@ -45,6 +51,16 @@ msgid "/shop, /contactus"
 msgstr "/shop, /contactus"
 
 #. module: hadir_chat
+#: model:ir.model,name:hadir_chat.model_hadir_conversations_option
+msgid "A Hadir Chat conversation to pick"
+msgstr "محادثة من حاضر شات للاختيار"
+
+#. module: hadir_chat
+#: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
+msgid "Access key"
+msgstr "مفتاح الوصول"
+
+#. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
 msgid "Advanced"
 msgstr "متقدم"
@@ -52,9 +68,7 @@ msgstr "متقدم"
 #. module: hadir_chat
 #. odoo-python
 #: code:addons/hadir_chat/models/hadir_pairing.py:0
-msgid ""
-"An Odoo user with the login %s already exists and was not made by this "
-"module. Rename or remove it, then pair again."
+msgid "An Odoo user with the login %s already exists and was not made by this module. Rename or remove it, then pair again."
 msgstr "يوجد مستخدم في Odoo باسم الدخول %s لم تُنشئه هذه الوحدة. غيّر اسمه أو احذفه، ثم اربط من جديد."
 
 #. module: hadir_chat
@@ -124,7 +138,7 @@ msgstr "مسارات تفصل بينها فواصل، مثل /my, /web."
 #. module: hadir_chat
 #: model:ir.model.fields,help:hadir_chat.field_res_config_settings__hadir_widget_include
 msgid "Comma-separated paths, e.g. /shop, /contactus. Empty: every page."
-msgstr "مسارات تفصل بينها فواصل، مثل /shop, /contactus. فارغ: كل الصفحات."
+msgstr "مسارات تفصل بينها فواصل، مثل ‎/shop‎ و‎/contactus‎. فارغ: كل الصفحات."
 
 #. module: hadir_chat
 #: model:ir.model,name:hadir_chat.model_res_config_settings
@@ -138,11 +152,7 @@ msgstr "اربط"
 
 #. module: hadir_chat
 #: model:ir.module.module,summary:base.module_hadir_chat
-msgid ""
-"Connect Odoo to the Hadir Chat inbox: WhatsApp, Instagram, Messenger and "
-"live chat with each customer's Odoo orders, invoices and contacts, WhatsApp "
-"messages and templates from Odoo, contact sync, and «حاضر AI» replies. Free,"
-" full Arabic."
+msgid "Connect Odoo to the Hadir Chat inbox: WhatsApp, Instagram, Messenger and live chat with each customer's Odoo orders, invoices and contacts, WhatsApp messages and templates from Odoo, contact sync, and «حاضر AI» replies. Free, full Arabic."
 msgstr "اربط Odoo بصندوق حاضر شات: واتساب وإنستغرام وماسنجر والمحادثة المباشرة مع طلبات كل عميل وفواتيره وجهات اتصاله في Odoo، ورسائل وقوالب واتساب من Odoo، ومزامنة جهات الاتصال، وردود «حاضر AI». مجاني وبالعربية بالكامل."
 
 #. module: hadir_chat
@@ -164,13 +174,7 @@ msgstr "الاتصال"
 
 #. module: hadir_chat
 #: model:ir.module.module,description:base.module_hadir_chat
-msgid ""
-"Connects Odoo to Hadir Chat (hadir.chat). Your team answers WhatsApp, "
-"Instagram, Messenger and live chat in one inbox and sees each customer's "
-"Odoo orders, deliveries and invoices beside the conversation. Send WhatsApp "
-"messages and approved templates from customers, sales orders and invoices; "
-"keep customers in step with Hadir Chat contacts; let «حاضر AI» read orders "
-"and invoices for the customer who asks. Free module, LGPL-3."
+msgid "Connects Odoo to Hadir Chat (hadir.chat). Your team answers WhatsApp, Instagram, Messenger and live chat in one inbox and sees each customer's Odoo orders, deliveries and invoices beside the conversation. Send WhatsApp messages and approved templates from customers, sales orders and invoices; keep customers in step with Hadir Chat contacts; let «حاضر AI» read orders and invoices for the customer who asks. Free module, LGPL-3."
 msgstr "يربط Odoo بحاضر شات (hadir.chat). يرد فريقك على واتساب وإنستغرام وماسنجر والمحادثة المباشرة في صندوق واحد، ويرى طلبات العميل وشحناته وفواتيره في Odoo بجانب المحادثة. أرسل رسائل وقوالب واتساب من العملاء وأوامر البيع والفواتير، وحافظ على تطابق العملاء مع جهات اتصال حاضر شات، ودع «حاضر AI» يقرأ الطلبات والفواتير للعميل الذي يسأل. وحدة مجانية برخصة LGPL-3."
 
 #. module: hadir_chat
@@ -179,9 +183,16 @@ msgid "Contact"
 msgstr "جهة الاتصال"
 
 #. module: hadir_chat
-#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__thread
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__thread_id
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__conversation
 msgid "Conversation"
 msgstr "المحادثة"
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Conversation %s"
+msgstr "محادثة %s"
 
 #. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_partner_view_form_hadir
@@ -195,6 +206,7 @@ msgstr "إنشاء عميل"
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__create_uid
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__create_uid
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__create_uid
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__create_uid
 msgid "Created by"
@@ -202,6 +214,7 @@ msgstr "أنشئ بواسطة"
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__create_date
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__create_date
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__create_date
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__create_date
 msgid "Created on"
@@ -217,6 +230,7 @@ msgstr "افصل"
 #: model:ir.model.fields,field_description:hadir_chat.field_account_move_line__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_account_payment__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__display_name
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_pairing__display_name
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__display_name
@@ -248,9 +262,7 @@ msgstr "HOP-XXXXXXXX"
 
 #. module: hadir_chat
 #: model:ir.model.fields,help:hadir_chat.field_res_config_settings__hadir_pairing_code
-msgid ""
-"HOP-… from Hadir Chat: «الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر». 30 "
-"minutes, once."
+msgid "HOP-… from Hadir Chat: «الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر». 30 minutes, once."
 msgstr "‏HOP-… من حاضر شات: «الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر». صالح 30 دقيقة ولمرة واحدة."
 
 #. module: hadir_chat
@@ -317,7 +329,9 @@ msgstr "لم يرسله حاضر شات: %s"
 
 #. module: hadir_chat
 #. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
 #: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
 msgid "Hadir Chat does not allow this for your account."
 msgstr "حاضر شات لا يسمح بهذا لحسابك."
 
@@ -401,9 +415,7 @@ msgstr "أخفِ المحادثة على الجوال"
 
 #. module: hadir_chat
 #: model:ir.model.fields,help:hadir_chat.field_res_users__hadir_link_state
-msgid ""
-"How this person's answers sent from Odoo show in Hadir Chat. Set in Hadir "
-"Chat."
+msgid "How this person's answers sent from Odoo show in Hadir Chat. Set in Hadir Chat."
 msgstr "كيف تظهر ردود هذا الشخص المرسلة من Odoo في حاضر شات. يُضبط من حاضر شات."
 
 #. module: hadir_chat
@@ -411,6 +423,7 @@ msgstr "كيف تظهر ردود هذا الشخص المرسلة من Odoo في
 #: model:ir.model.fields,field_description:hadir_chat.field_account_move_line__id
 #: model:ir.model.fields,field_description:hadir_chat.field_account_payment__id
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__id
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__id
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__id
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_pairing__id
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__id
@@ -442,6 +455,7 @@ msgstr "بند قيد"
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__write_uid
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__write_uid
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__write_uid
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__write_uid
 msgid "Last Updated by"
@@ -449,6 +463,7 @@ msgstr "آخر تحديث بواسطة"
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__write_date
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__write_date
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__write_date
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__write_date
 msgid "Last Updated on"
@@ -487,6 +502,11 @@ msgid "Mode"
 msgstr "الطريقة"
 
 #. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__name
+msgid "Name"
+msgstr "الاسم"
+
+#. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_res_config_settings__hadir_widget_exclude
 msgid "Never on these pages"
 msgstr "لا تظهر في هذه الصفحات"
@@ -521,15 +541,20 @@ msgstr "Odoo غير متاح في مساحة عمل حاضر شات هذه بع�
 
 #. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
-msgid ""
-"On by default once connected: new and changed customers appear in Hadir "
-"Chat."
+msgid "On by default once connected: new and changed customers appear in Hadir Chat."
 msgstr "يعمل تلقائيًا بعد الربط: يظهر العملاء الجدد والمعدَّلون في حاضر شات."
 
 #. module: hadir_chat
 #: model:ir.model.fields,help:hadir_chat.field_hadir_send_message__values_text
 msgid "One per line, in order: {{1}}, {{2}}, ..."
 msgstr "قيمة في كل سطر بالترتيب: {{1}}، {{2}}، ..."
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Only a confirmed customer document can be sent from Odoo."
+msgstr "يُرسل من Odoo مستند عميل مؤكَّد فقط."
 
 #. module: hadir_chat
 #. odoo-python
@@ -550,16 +575,25 @@ msgstr "في هذه الصفحات فقط"
 
 #. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
-msgid ""
-"Only when you cannot use the code: the access details from Hadir Chat "
-"(«الإعدادات ← مفاتيح API»)."
-msgstr "فقط إذا تعذّر استخدام الرمز: بيانات الوصول من حاضر شات («الإعدادات ← مفاتيح API»)."
+msgid "Only when you cannot use the code: the access details from Hadir Chat («الإعدادات ← مفاتيح API»)."
+msgstr "فقط إذا تعذّر استخدام الرمز: انسخ بيانات الوصول من صفحة «مفاتيح API» في إعدادات حاضر شات."
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Open"
+msgstr "مفتوحة"
 
 #. module: hadir_chat
 #. odoo-python
 #: code:addons/hadir_chat/models/hadir_pairing.py:0
 msgid "Open the link"
 msgstr "افتح الرابط"
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations__option_ids
+msgid "Option"
+msgstr "الخيار"
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__paired
@@ -586,29 +620,24 @@ msgstr "الشريك"
 
 #. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
-msgid ""
-"Paste the code from Hadir Chat («الإعدادات ← التكاملات ← Odoo»). That is "
-"all: your customers, orders, invoices and team connect by themselves."
+msgid "Paste the code from Hadir Chat («الإعدادات ← التكاملات ← Odoo»). That is all: your customers, orders, invoices and team connect by themselves."
 msgstr "الصق الرمز من حاضر شات («الإعدادات ← التكاملات ← Odoo»). هذا كل شيء: يتصل عملاؤك وطلباتك وفواتيرك وفريقك تلقائيًا."
 
 #. module: hadir_chat
 #. odoo-python
 #: code:addons/hadir_chat/models/hadir_pairing.py:0
-msgid ""
-"Paste the pairing code from Hadir Chat («الإعدادات ← التكاملات ← Odoo ← ربط "
-"وحدة حاضر»)."
+msgid "Paste the pairing code from Hadir Chat («الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر»)."
 msgstr "الصق رمز الربط من حاضر شات («الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر»)."
 
 #. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
 msgid "Paths separated by commas, for example /my."
-msgstr "مسارات تفصل بينها فواصل، مثل /my."
+msgstr "مسارات تفصل بينها فواصل، مثل ‎/my‎."
 
 #. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
-msgid ""
-"Paths separated by commas, for example /shop, /contactus. Empty: every page."
-msgstr "مسارات تفصل بينها فواصل، مثل /shop, /contactus. فارغ: كل الصفحات."
+msgid "Paths separated by commas, for example /shop, /contactus. Empty: every page."
+msgstr "مسارات تفصل بينها فواصل، مثل ‎/shop‎ و‎/contactus‎. فارغ: كل الصفحات."
 
 #. module: hadir_chat
 #: model:ir.model,name:hadir_chat.model_account_payment
@@ -678,6 +707,12 @@ msgid "Res Model"
 msgstr "نوع السجل"
 
 #. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Resolved"
+msgstr "محلولة"
+
+#. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__role
 msgid "Role"
 msgstr "الدور"
@@ -688,11 +723,21 @@ msgid "Sales Order"
 msgstr "أمر البيع"
 
 #. module: hadir_chat
+#: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
+msgid "Second key"
+msgstr "المفتاح الثاني"
+
+#. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__send_option
 #: model_terms:ir.ui.view,arch_db:hadir_chat.hadir_send_message_view_form
 #: model_terms:ir.ui.view,arch_db:hadir_chat.view_hadir_conversations_form
 msgid "Send"
 msgstr "إرسال"
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__send_is_template
+msgid "Send Is Template"
+msgstr "إرسال بقالب"
 
 #. module: hadir_chat
 #. odoo-python
@@ -725,9 +770,7 @@ msgstr "أرسل فريقي مرة أخرى"
 #. module: hadir_chat
 #. odoo-python
 #: code:addons/hadir_chat/wizard/hadir_send_message.py:0
-msgid ""
-"Sending WhatsApp through Hadir Chat needs the «Hadir Chat: send WhatsApp» "
-"group."
+msgid "Sending WhatsApp through Hadir Chat needs the «Hadir Chat: send WhatsApp» group."
 msgstr "يحتاج الإرسال عبر حاضر شات إلى مجموعة «حاضر شات: إرسال واتساب»."
 
 #. module: hadir_chat
@@ -743,6 +786,11 @@ msgid "Sending your team to Hadir Chat"
 msgstr "إرسال فريقك إلى حاضر شات"
 
 #. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__sequence
+msgid "Sequence"
+msgstr "الترتيب"
+
+#. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
 msgid "Show Hadir chat on my website"
 msgstr "أظهر محادثة حاضر في موقعي"
@@ -756,12 +804,31 @@ msgstr "أظهر الخيارات المتقدمة"
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_res_config_settings__hadir_signing_secret
 msgid "Signing secret"
-msgstr "سر التوقيع"
+msgstr "المفتاح الثاني"
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Snoozed"
+msgstr "مؤجلة"
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_hadir_member_key__status
 msgid "Status"
 msgstr "الحالة"
+
+#. module: hadir_chat
+#: model:ir.model.fields.selection,name:hadir_chat.selection__res_users__hadir_link_state__blocked
+msgid "Stopped: ask a Hadir Chat administrator"
+msgstr "موقوف، اطلب من مدير حاضر"
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Stopped: ask a Hadir Chat administrator."
+msgstr "موقوف، اطلب من مدير حاضر."
 
 #. module: hadir_chat
 #: model:ir.model.fields.selection,name:hadir_chat.selection__hadir_member_key__status__stored
@@ -802,24 +869,19 @@ msgstr "النص"
 #. module: hadir_chat
 #. odoo-python
 #: code:addons/hadir_chat/models/hadir_pairing.py:0
-msgid ""
-"The code is unknown, expired or already used. Make a new one in Hadir Chat."
+msgid "The code is unknown, expired or already used. Make a new one in Hadir Chat."
 msgstr "الرمز غير معروف أو منتهٍ أو مستخدم. أنشئ رمزًا جديدًا في حاضر شات."
 
 #. module: hadir_chat
 #. odoo-python
 #: code:addons/hadir_chat/wizard/hadir_send_message.py:0
-msgid ""
-"The customer has not written in the last 24 hours: choose a WhatsApp "
-"template."
+msgid "The customer has not written in the last 24 hours: choose a WhatsApp template."
 msgstr "لم يراسلك العميل خلال آخر 24 ساعة: اختر قالب واتساب."
 
 #. module: hadir_chat
 #. odoo-python
 #: code:addons/hadir_chat/wizard/hadir_conversations.py:0
-msgid ""
-"The customer has not written in the last 24 hours: use a WhatsApp template "
-"(the WhatsApp button)."
+msgid "The customer has not written in the last 24 hours: use a WhatsApp template (the WhatsApp button)."
 msgstr "لم يراسلك العميل خلال آخر 24 ساعة: استخدم قالب واتساب (زر واتساب)."
 
 #. module: hadir_chat
@@ -877,10 +939,15 @@ msgstr "هذا المستند لم يعد مفتوحًا."
 
 #. module: hadir_chat
 #. odoo-python
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
 #: code:addons/hadir_chat/wizard/hadir_send_message.py:0
-msgid ""
-"This template cannot carry the PDF. Choose a template with a document, or "
-"send without the PDF."
+msgid "This document is not for this conversation's customer."
+msgstr "هذا المستند ليس لعميل هذه المحادثة."
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "This template cannot carry the PDF. Choose a template with a document, or send without the PDF."
 msgstr "هذا القالب لا يحمل ملف PDF. اختر قالبًا فيه مستند، أو أرسل بدون الملف."
 
 #. module: hadir_chat
@@ -906,6 +973,17 @@ msgid "Values"
 msgstr "القيم"
 
 #. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "Waiting"
+msgstr "بانتظار الرد"
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_res_users__hadir_pending_admin
+msgid "Waiting for a Hadir Chat administrator to confirm"
+msgstr "بانتظار تأكيد مدير حاضر"
+
+#. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_res_config_settings__hadir_widget_inbox
 msgid "Website channel"
 msgstr "قناة الموقع"
@@ -922,6 +1000,11 @@ msgstr "واتساب"
 #: model:ir.module.module,shortdesc:base.module_hadir_chat
 msgid "WhatsApp Inbox Connector"
 msgstr "موصل صندوق واتساب"
+
+#. module: hadir_chat
+#: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
+msgid "WhatsApp channel number"
+msgstr "رقم قناة واتساب"
 
 #. module: hadir_chat
 #: model:ir.model.fields,field_description:hadir_chat.field_res_config_settings__hadir_default_inbox_id
@@ -945,10 +1028,13 @@ msgid "Which website channel"
 msgstr "أي قناة موقع"
 
 #. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_conversations_option__wizard_id
+msgid "Wizard"
+msgstr "المعالج"
+
+#. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.view_hadir_conversations_form
-msgid ""
-"Write a reply; it is sent from Hadir Chat through the conversation's own "
-"channel."
+msgid "Write a reply; it is sent from Hadir Chat through the conversation's own channel."
 msgstr "اكتب ردًا؛ يُرسَل من حاضر شات عبر قناة المحادثة نفسها."
 
 #. module: hadir_chat
@@ -970,36 +1056,10 @@ msgstr "رسالتك (خلال 24 ساعة من آخر رسالة للعميل)"
 
 #. module: hadir_chat
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
-msgid ""
-"Your website visitors chat with your team in Hadir Chat; the sales popup "
-"(«إشعار المبيعات») shows with it when it is on in Hadir Chat. Needs the "
-"Website app."
+msgid "Your website visitors chat with your team in Hadir Chat; the sales popup («إشعار المبيعات») shows with it when it is on in Hadir Chat. Needs the Website app."
 msgstr "يتحدث زوار موقعك مع فريقك في حاضر شات، ويظهر معها «إشعار المبيعات» إذا كان مفعّلًا في حاضر شات. يحتاج تطبيق الموقع."
 
 #. module: hadir_chat
 #: model:ir.model.fields,help:hadir_chat.field_hadir_member_key__apikey_id
 msgid "res.users.apikeys id, revoked when replaced"
 msgstr "معرّف بيانات الوصول، يُلغى عند الاستبدال"
-
-#. module: hadir_chat
-#: code:addons/hadir_chat/models/hadir_pairing.py:0
-msgid "Stopped: ask a Hadir Chat administrator."
-msgstr "موقوف، اطلب من مدير حاضر."
-
-#. module: hadir_chat
-#: code:addons/hadir_chat/models/hadir_pairing.py:0
-msgid "Stopped: ask a Hadir Chat administrator"
-msgstr "موقوف، اطلب من مدير حاضر"
-
-#. module: hadir_chat
-#: code:addons/hadir_chat/models/hadir_pairing.py:0
-msgid "Only a confirmed customer document can be sent from Odoo."
-msgstr "يُرسل من Odoo مستند عميل مؤكَّد فقط."
-
-#. module: hadir_chat
-msgid "This document is not for this conversation's customer."
-msgstr "هذا المستند ليس لعميل هذه المحادثة."
-
-#. module: hadir_chat
-msgid "Waiting for a Hadir Chat administrator to confirm"
-msgstr "بانتظار تأكيد مدير حاضر"

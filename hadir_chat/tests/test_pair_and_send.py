@@ -40,6 +40,8 @@ class TestPairAndSend(TransactionCase):
         super().setUpClass()
         cls.admin_env = cls.env(user=cls.env.ref('base.user_admin'))
         cls.params = cls.env['ir.config_parameter'].sudo()
+        # Start every test unpaired, whatever the database itself is paired with (rolled back after the class).
+        cls.params.search([('key', 'in', ('hadir_chat.pairing_id', 'hadir_chat.pairing_secret'))]).unlink()
 
     @contextmanager
     def hadir_api(self):
@@ -134,7 +136,9 @@ class TestPairAndSend(TransactionCase):
         self.assertEqual(int(icp_get(self.params, 'hadir_chat.inbox_id') or 0), 7)
         again = self.admin_env['res.config.settings'].create({})
         self.assertEqual(again.hadir_default_inbox_id, 7)
-        self.assertTrue(again.hadir_sync_contacts)
+        self.assertFalse(again.hadir_sync_contacts, 'customers go to Hadir Chat only through a pairing')
+        self._pair()
+        self.assertTrue(self.admin_env['res.config.settings'].create({}).hadir_sync_contacts, 'on by default once connected')
 
     def test_sending_a_whatsapp_message(self):
         icp_set(self.params, 'hadir_chat.api_key', 'test-key')

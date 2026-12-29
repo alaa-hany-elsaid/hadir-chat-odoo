@@ -452,8 +452,21 @@ class HadirPairing(models.AbstractModel):
         title = _('Link for the customer to accept the quotation') if kind == 'accept' else _('Link for the customer to pay')
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
                 'params': {'type': 'success', 'sticky': True, 'title': title,
-                           'message': _('%s — valid until %s. Send it with the WhatsApp button.', '%s', answer.get('expires_at') or ''),
+                           'message': _('%s — valid until %s. Send it with the WhatsApp button.', '%s', self._local_time(answer.get('expires_at'))),
                            'links': [{'label': _('Open the link'), 'url': answer.get('url') or ''}]}}
+
+    @api.model
+    def _local_time(self, iso):
+        """An engine time (ISO 8601) in this user's time zone and language, for a message."""
+        if not iso:
+            return ''
+        try:
+            from datetime import datetime, timezone
+            from odoo.tools.misc import format_datetime
+            moment = datetime.fromisoformat(str(iso).replace('Z', '+00:00')).astimezone(timezone.utc).replace(tzinfo=None)
+            return format_datetime(self.env, moment, dt_format='short')
+        except (ValueError, TypeError):
+            return str(iso)
 
     @api.model
     def _request_members_sync(self):

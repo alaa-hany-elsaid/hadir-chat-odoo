@@ -26,6 +26,7 @@
         'views/stock_picking_views.xml',
         'views/res_users_views.xml',
     ],
+    'assets': {'web.assets_backend': ['hadir_chat/static/src/scss/hadir_chat.scss']},
     'uninstall_hook': 'uninstall_hook',
     'images': ['static/description/main_screenshot.png'],
     'application': False,

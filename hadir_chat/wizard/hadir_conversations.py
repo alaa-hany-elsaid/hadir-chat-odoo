@@ -12,12 +12,26 @@ from odoo.exceptions import UserError
 from ..models.hadir_client import HadirError
 
 
+class HadirConversationsOption(models.TransientModel):
+    """One of the customer's conversations, as the dialog lists it. A record and not a selection: the browser loads
+    the dialog's fields without the customer, so a selection computed from it would show bare numbers."""
+    _name = 'hadir.conversations.option'
+    _description = 'A Hadir Chat conversation to pick'
+    _order = 'sequence, id'
+
+    wizard_id = fields.Many2one('hadir.conversations', required=True, ondelete='cascade')
+    conversation = fields.Char(required=True)
+    name = fields.Char(required=True)
+    sequence = fields.Integer()
+
+
 class HadirConversations(models.TransientModel):
     _name = 'hadir.conversations'
     _description = 'Hadir Chat conversations of a customer'
 
     partner_id = fields.Many2one('res.partner', required=True, readonly=True)
-    thread = fields.Selection(selection='_thread_options', string='Conversation')
+    option_ids = fields.One2many('hadir.conversations.option', 'wizard_id')
+    thread_id = fields.Many2one('hadir.conversations.option', string='Conversation', domain="[('wizard_id', '=', id)]")
     messages_html = fields.Html(readonly=True, sanitize=True, compute='_compute_messages_html')
     reply = fields.Text()
     private = fields.Boolean(string='Private note')
@@ -28,8 +42,8 @@ class HadirConversations(models.TransientModel):
         ctx = dict(self.env.context, hadir_partner_id=partner.id)
         wizard = self.with_context(ctx).create({'partner_id': partner.id})
         options = wizard._thread_options()
-        if options:
-            wizard.thread = options[0][0]
+        wizard.option_ids = [(0, 0, {'conversation': key, 'name': label, 'sequence': i}) for i, (key, label) in enumerate(options)]
+        wizard.thread_id = wizard.option_ids[:1]
         return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': wizard.id, 'view_mode': 'form',
                 'target': 'new', 'context': ctx, 'name': _('Hadir conversations: %s', partner.display_name)}
 
@@ -68,20 +82,22 @@ class HadirConversations(models.TransientModel):
         probe = self.new({'partner_id': partner_id})
         out = []
         for t in probe._threads():
-            inbox = (t.get('inbox') or {}).get('name') or ''
-            label = f"#{t.get('conversation_id')} · {inbox} · {t.get('status') or ''}"
+            statuses = {'open': _('Open'), 'pending': _('Waiting'), 'snoozed': _('Snoozed'), 'resolved': _('Resolved')}
+            parts = [_('Conversation %s', t.get('conversation_id')), (t.get('inbox') or {}).get('name') or '',
+                     statuses.get(t.get('status'), '')]
             if t.get('unread'):
-                label += f" · {t.get('unread')}"
+                parts.append(_('%s unread', t.get('unread')))
+            label = ' · '.join(p for p in parts if p)
             out.append((str(t.get('conversation_id')), label))
         return out
 
-    @api.depends('thread')
+    @api.depends('thread_id')
     def _compute_messages_html(self):
         for rec in self:
-            if not rec.thread:
+            if not rec.thread_id:
                 rec.messages_html = '<p>%s</p>' % html.escape(_('No Hadir Chat conversation with this customer yet.'))
                 continue
-            answer = rec._call('GET', f'/api/v1/hadir/odoo/threads/{int(rec.thread)}/messages?user={rec.env.user.id}')
+            answer = rec._call('GET', f'/api/v1/hadir/odoo/threads/{int(rec.thread_id.conversation)}/messages?user={rec.env.user.id}')
             rows = []
             for m in reversed(answer.get('messages') or []):
                 who = html.escape((m.get('sender') or {}).get('name') or '')
@@ -97,11 +113,11 @@ class HadirConversations(models.TransientModel):
 
     def action_send_reply(self):
         self.ensure_one()
-        if not self.thread:
+        if not self.thread_id:
             raise UserError(_('Pick a conversation first.'))
         if not (self.reply or '').strip():
             raise UserError(_('Write the reply first.'))
-        self._call('POST', f'/api/v1/hadir/odoo/threads/{int(self.thread)}/reply',
+        self._call('POST', f'/api/v1/hadir/odoo/threads/{int(self.thread_id.conversation)}/reply',
                    {'user': self.env.user.id, 'content': self.reply.strip(), 'private': bool(self.private),
                     'idempotency_key': secrets.token_hex(16)})
         self.reply = False
