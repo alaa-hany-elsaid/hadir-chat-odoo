@@ -28,6 +28,7 @@ _logger = logging.getLogger(__name__)
 
 KEY_DAYS = 90            # Odoo keys last at most three months
 ROTATE_BEFORE = 7        # mint a new key 7 days before expiry, or at 80 % of its life
+MAX_CONTACT_TRIES = 8
 LINK_STATES = ('linked', 'pending_confirmation', 'unlinked', 'no_match')
 MEMBERS_PER_CALL = 500
 EVENTS_PER_CALL = 100
@@ -46,6 +47,13 @@ class HadirMemberKey(models.Model):
     apikey_id = fields.Integer(help='res.users.apikeys id, revoked when replaced')
     expires_at = fields.Datetime(required=True)
     status = fields.Selection([('stored', 'Stored in Hadir'), ('not_linked', 'Not linked in Hadir'), ('pending', 'Pending')], default='pending')
+
+
+def _safe(e):
+    """What a log line may hold: the status and code only, never a message that could echo personal data."""
+    if isinstance(e, HadirError):
+        return f'HTTP {e.status} {e.code or ""}'.strip()
+    return type(e).__name__
 
 
 def engine_url():
@@ -126,7 +134,8 @@ class HadirPairing(models.AbstractModel):
     def _bot_user(self):
         ref = self.env.ref
         groups = [ref('base.group_user')]
-        for xmlid in ('sales_team.group_sale_salesman_all_leads', 'stock.group_stock_user', 'account.group_account_invoice'):
+        # Reads for the engine's background work; accounting writes only by feature (_apply_automation_rights).
+        for xmlid in ('sales_team.group_sale_salesman_all_leads', 'stock.group_stock_user', 'account.group_account_readonly'):
             groups.append(ref(xmlid, raise_if_not_found=False))
         return self._technical_user(BOT_LOGIN, 'Hadir Chat', groups, 'bot_user_id')
 
@@ -281,9 +290,51 @@ class HadirPairing(models.AbstractModel):
             raise UserError(_('Only an employee can link their own account.'))
         if not self._is_paired():
             raise UserError(_('This database is not paired with Hadir Chat yet.'))
-        answer = self.sudo()._client().request('POST', f'/api/v1/hadir/odoo/members/{user.id}/link_request', {})
+        import secrets
+        answer = self.sudo()._client().request('POST', f'/api/v1/hadir/odoo/members/{user.id}/link_request',
+                                               {'idempotency_key': secrets.token_hex(16)})
         user.sudo().hadir_link_state = 'pending_confirmation'
         return answer
+
+    @api.model
+    def _complete_my_link(self, code):
+        """The 6-character code Hadir showed after «تأكيد» (contract v4 §A3), typed by the employee for their own user."""
+        user = self.env.user
+        if user.share or user.id in self._technical_ids():
+            raise UserError(_('Only an employee can link their own account.'))
+        code = (code or '').strip().upper()
+        try:
+            answer = self.sudo()._client().request('POST', f'/api/v1/hadir/odoo/members/{user.id}/link_complete', {'code': code})
+        except HadirError as e:
+            messages = {
+                'code_invalid': _('The code is not right. Check it in Hadir Chat and type it again.'),
+                'code_expired': _('The code has expired. Start again with «Link my account to Hadir Chat».'),
+                'too_many_attempts': _('Too many wrong codes. Start again with «Link my account to Hadir Chat».'),
+                'already_linked': _('This account or your Hadir Chat account is already linked. Remove the old link in Hadir Chat first.'),
+                'admin_requires_mapping': _('A Hadir Chat administrator is linked by another administrator in Hadir Chat.'),
+            }
+            raise UserError(messages.get(e.code, _('Hadir Chat did not accept the code.'))) from None
+        user.sudo().hadir_link_state = answer.get('status') if answer.get('status') in LINK_STATES else 'linked'
+        return answer
+
+    # Contract v4 §E9: the automation user's rights by feature. Reads always; the Billing group (create and post
+    # invoices, register payments) only while Hadir says payment links, collections or invoice-on-confirm are on.
+    ACCOUNTING_WRITE_FEATURES = ('payment_links', 'invoice_on_order_confirm')
+
+    @api.model
+    def _apply_automation_rights(self, rights):
+        bot = self.env['res.users'].sudo().browse(int(self._param('bot_user_id') or 0)).exists()
+        billing = self.env.ref('account.group_account_invoice', raise_if_not_found=False)
+        readonly = self.env.ref('account.group_account_readonly', raise_if_not_found=False)
+        if not bot or not billing:
+            return
+        key = 'group_ids' if 'group_ids' in bot._fields else 'groups_id'
+        want = any(r in self.ACCOUNTING_WRITE_FEATURES for r in (rights or []))
+        ops = [(4, billing.id)] if want else [(3, billing.id)]
+        if readonly:
+            ops.append((4, readonly.id))
+        bot.write({key: ops})
+        self._set('rights', ','.join(sorted(set(rights or []))))
 
     @api.model
     def _request_members_sync(self):
@@ -300,12 +351,15 @@ class HadirPairing(models.AbstractModel):
             if self._is_paired():
                 self._client().request('DELETE', '/api/v1/hadir/odoo/pair')
         except HadirError as e:
-            _logger.warning('Hadir Chat unpair answered %s; forgetting the pairing here anyway', e)
+            _logger.warning('Hadir Chat unpair answered %s; forgetting the pairing here anyway', _safe(e))
         finally:
             # Whatever Hadir answered: every key this module made goes.
             self._revoke_all()
-            for key in ('pairing_id', 'pairing_secret', 'events_url'):
+            for key in ('pairing_id', 'pairing_secret', 'events_url', 'members_pending', 'members_synced_at', 'engine_settings'):
                 self._set(key, False)
+            # Every employee link ends with the pairing.
+            self.env['res.users'].sudo().with_context(active_test=False).search(
+                [('hadir_link_state', '!=', False)]).write({'hadir_link_state': 'unlinked'})
 
     @api.model
     def _revoke_all(self):
@@ -425,7 +479,7 @@ class HadirPairing(models.AbstractModel):
                 self._push_members(first=True)
                 self._set('members_pending', False)
             except Exception as e:  # noqa: BLE001 -- any failure: logged, the flag stays, the next run retries
-                _logger.warning('Hadir Chat could not link employees yet: %s', e)
+                _logger.warning('Hadir Chat could not link employees yet: %s', _safe(e))
         body = {'version': release.major_version, 'module_version': self._module_version(), 'modules': self._installed_modules(),
                 'companies': self._companies(), 'time_zone': self._time_zone()}
         if self._mcp():
@@ -435,6 +489,8 @@ class HadirPairing(models.AbstractModel):
             self._set('mcp_choice', answer.get('mcp_choice') or 'hadir')
             self._set('events', ','.join(answer.get('events') or []))
             self._store_engine_settings(answer.get('settings'))
+            if 'rights' in answer and ','.join(sorted(set(answer.get('rights') or []))) != (self._param('rights') or ''):
+                self._apply_automation_rights(answer.get('rights') or [])
             if answer.get('members_changed'):
                 self._read_member_states()
             if answer.get('sync_members'):
@@ -448,7 +504,7 @@ class HadirPairing(models.AbstractModel):
                     self._push_member_key(rec.user_id, force=True)
         except HadirError as e:
             # Logged, not raised: the next run tries again.
-            _logger.warning('Hadir Chat heartbeat failed: %s', e)
+            _logger.warning('Hadir Chat heartbeat failed: %s', _safe(e))
 
     # ---------------------------------------------------------------- event hints (after commit)
     @api.model
@@ -484,7 +540,7 @@ class HadirPairing(models.AbstractModel):
                                        {'events': events[i:i + EVENTS_PER_CALL], 'time_zone': time_zone}, timeout=HINT_TIMEOUT)
                     except HadirError as e:
                         # Best effort: the engine also polls by write_date every 5 minutes.
-                        _logger.info('Hadir Chat event hint not sent: %s', e)
+                        _logger.info('Hadir Chat event hint not sent: %s', _safe(e))
 
     # ---------------------------------------------------------------- customers after commit
     @api.model
@@ -510,19 +566,78 @@ class HadirPairing(models.AbstractModel):
 
     @api.model
     def _send_contacts(self, partners):
-        failed = []
-        for partner in partners:
-            try:
-                partner._hadir_push_now()
-            except HadirError as e:
-                _logger.info('Hadir Chat contact push for partner %s waits for a retry: %s', partner.id, e)
-                failed.append(partner.id)
-        if failed or partners:
-            left = [i for i in (self._param('contact_retry') or '').split(',') if i.isdigit() and int(i) not in partners.ids]
-            self._set('contact_retry', ','.join((left + [str(i) for i in failed])[-500:]))
+        """Customers to Hadir Chat: through the pairing when paired (contract v3 §13, 100 a call, every
+        field), else through the pasted API key. A refused row is not retried; a failure is retried by the
+        15-minute job up to MAX_CONTACT_TRIES times."""
+        partners = partners.filtered(lambda p: p._hadir_may_send() and (p._hadir_phone() or p.email))
+        if not partners:
+            return
+        retry = self._contact_retry()
+        if self._is_paired():
+            for i in range(0, len(partners), 100):
+                chunk = partners[i:i + 100]
+                try:
+                    answer = self._client().request('POST', '/api/v1/hadir/odoo/contacts',
+                                                    {'contacts': [p._hadir_contact_row() for p in chunk]})
+                except HadirError as e:
+                    _logger.info('Hadir Chat contact push of %s customers waits for a retry: %s', len(chunk), _safe(e))
+                    for p in chunk:
+                        retry[str(p.id)] = retry.get(str(p.id), 0) + 1
+                    continue
+                for result in answer.get('results') or []:
+                    retry.pop(str(result.get('external_id')), None)
+                    if result.get('status') == 'refused':
+                        _logger.info('Hadir Chat refused a customer: %s', result.get('reason') or 'unknown')
+        else:
+            for partner in partners:
+                try:
+                    partner._hadir_push_now()
+                    retry.pop(str(partner.id), None)
+                except HadirError as e:
+                    if e.status in (400, 404, 409, 422):
+                        retry.pop(str(partner.id), None)   # refused as it is: retrying cannot help
+                        continue
+                    _logger.info('Hadir Chat contact push waits for a retry: %s', _safe(e))
+                    retry[str(partner.id)] = retry.get(str(partner.id), 0) + 1
+        self._set('contact_retry', json.dumps({k: v for k, v in retry.items() if v <= MAX_CONTACT_TRIES}))
+
+    @api.model
+    def _contact_retry(self):
+        raw = self._param('contact_retry') or ''
+        try:
+            data = json.loads(raw) if raw.startswith('{') else {i: 1 for i in raw.split(',') if i.isdigit()}
+        except ValueError:
+            data = {}
+        return {str(k): int(v) for k, v in data.items()}
 
     @api.model
     def _retry_contacts(self):
-        ids = [int(i) for i in (self._param('contact_retry') or '').split(',') if i.isdigit()]
+        ids = [int(i) for i in self._contact_retry()][:500]
         if ids:
             self._send_contacts(self.env['res.partner'].sudo().browse(ids).exists())
+        self._import_next_batch()
+
+    @api.model
+    def _start_customer_import(self):
+        """«Send existing customers now»: the heartbeat job sends them 500 at a time."""
+        self._check_admin()
+        self._set('import_cursor', '0')
+        cron = self.env.ref('hadir_chat.cron_hadir_heartbeat', raise_if_not_found=False)
+        if cron:
+            cron.sudo()._trigger()
+        return self.env['res.partner'].sudo().search_count([('customer_rank', '>', 0)])
+
+    @api.model
+    def _import_next_batch(self):
+        cursor = self._param('import_cursor')
+        if cursor in (None, False, ''):
+            return
+        batch = self.env['res.partner'].sudo().search([('customer_rank', '>', 0), ('id', '>', int(cursor))], order='id', limit=500)
+        if batch:
+            self._send_contacts(batch)
+            self._set('import_cursor', str(batch[-1].id))
+            cron = self.env.ref('hadir_chat.cron_hadir_heartbeat', raise_if_not_found=False)
+            if cron:
+                cron.sudo()._trigger()
+        else:
+            self._set('import_cursor', False)

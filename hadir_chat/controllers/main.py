@@ -223,6 +223,8 @@ class HadirController(http.Controller):
         except ValueError:
             return _json({'error_code': 'invalid_body'}, 422)
         env['hadir.pairing']._store_engine_settings(body.get('settings'))
+        if isinstance(body.get('rights'), list):
+            env['hadir.pairing']._apply_automation_rights(body['rights'])
         return _json({'status': 'stored'}, 200)
 
     @http.route('/hadir/mcp', type='http', auth='none', methods=['POST', 'GET'], csrf=False, save_session=False)

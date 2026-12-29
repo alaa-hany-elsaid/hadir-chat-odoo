@@ -11,6 +11,7 @@
                 <field name="hadir_link_state" readonly="1"/>
                 <button name="action_hadir_link_my_account" type="object" string="Link my account to Hadir Chat"
                         class="btn-link" invisible="hadir_link_state == 'linked'"/>
+                <field name="hadir_link_code" invisible="hadir_link_state != 'pending_confirmation'" placeholder="ABC234"/>
             </xpath>
         </field>
     </record>

@@ -8,6 +8,11 @@
             <xpath expr="//form" position="inside">
                 <app string="Hadir Chat" name="hadir_chat">
                     <block title="Pairing">
+                        <div class="alert alert-warning" role="alert">
+                            <bdi>«من يتحكم في خادم Odoo يستطيع التصرّف باسم الموظفين المربوطين في حاضر»</bdi><br/>
+                            Whoever controls this Odoo server can act as the employees linked in Hadir Chat. Every reply sent from
+                            Odoo is recorded in Hadir Chat as <bdi>«عبر Odoo»</bdi> with the employee's name.
+                        </div>
                         <setting string="Pair with Hadir Chat" help="Paste the code from Hadir Chat. The module makes the «حاضر AI» (read only) and Hadir automation users and their keys, then links your employees by email. Only employees who turn on «Use Hadir Chat with my Odoo access» in their own preferences get a key.">
                             <field name="hadir_paired" invisible="1"/>
                             <field name="hadir_pairing_code" invisible="hadir_paired" placeholder="HOP-XXXXXXXX"/>
@@ -27,6 +32,8 @@
                         </setting>
                         <setting string="Customers" help="Send new and changed customers to Hadir Chat as contacts.">
                             <field name="hadir_sync_contacts"/>
+                            <button name="action_hadir_import_customers" type="object" string="Send existing customers now"
+                                    class="btn-link" invisible="not hadir_sync_contacts"/>
                         </setting>
                     </block>
                 </app>

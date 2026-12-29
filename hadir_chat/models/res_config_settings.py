@@ -51,6 +51,14 @@ class ResConfigSettings(models.TransientModel):
                 'params': {'type': 'success', 'title': _('Hadir Chat is linking your employees'),
                            'message': _('Only employees who chose «Use Hadir Chat with my Odoo access» get a key.'), 'sticky': False}}
 
+    def action_hadir_import_customers(self):
+        self.ensure_one()
+        _admin(self.env)
+        count = self.env['hadir.pairing']._start_customer_import()
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'type': 'success', 'sticky': False, 'title': _('Sending existing customers'),
+                           'message': _('%s customers are being sent to Hadir Chat in the background.', count)}}
+
     def action_hadir_test_connection(self):
         self.ensure_one()
         _admin(self.env)
