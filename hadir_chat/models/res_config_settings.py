@@ -19,6 +19,24 @@ class ResConfigSettings(models.TransientModel):
     hadir_signing_secret = fields.Char(string='Signing secret', config_parameter='hadir_chat.signing_secret')
     hadir_default_inbox_id = fields.Integer(string='WhatsApp inbox ID', config_parameter='hadir_chat.inbox_id')
     hadir_sync_contacts = fields.Boolean(string='Send new and changed customers to Hadir Chat', config_parameter='hadir_chat.sync_contacts')
+    # Live chat and «إشعار المبيعات» on the Odoo website (owner item 5; contract R9). All OFF by default; the part that
+    # puts the script on the pages is the hadir_chat_website module (installed by itself with Website).
+    hadir_widget_enabled = fields.Boolean(string='Hadir Chat live chat on the website', config_parameter='hadir_chat.widget_enabled')
+    hadir_widget_inbox = fields.Selection(selection='_hadir_widget_channels', string='Website channel',
+                                          config_parameter='hadir_chat.widget_inbox_id')
+    hadir_widget_hide_on_phones = fields.Boolean(string='Hide the chat on phones', config_parameter='hadir_chat.widget_hide_on_phones')
+    hadir_widget_include = fields.Char(string='Only on these pages', config_parameter='hadir_chat.widget_include',
+                                       help='Comma-separated paths, e.g. /shop, /contactus. Empty: every page.')
+    hadir_widget_exclude = fields.Char(string='Never on these pages', config_parameter='hadir_chat.widget_exclude',
+                                       help='Comma-separated paths, e.g. /my, /web.')
+
+    def _hadir_widget_channels(self):
+        try:
+            config_ = self.env['hadir.pairing'].sudo()._website_config()
+        except Exception:  # noqa: BLE001 -- unpaired or Hadir unreachable: no channel to pick yet
+            return []
+        return [(str(c.get('inbox_id')), c.get('name') or str(c.get('inbox_id'))) for c in (config_ or {}).get('channels') or []]
+
     hadir_pairing_code = fields.Char(string='Pairing code', help='HOP-… from Hadir Chat: «الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر». 30 minutes, once.')
     hadir_paired = fields.Boolean(string='Paired with Hadir Chat', compute='_compute_hadir_paired')
 

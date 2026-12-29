@@ -13,6 +13,8 @@ no per-employee keys (contract v4.1): staff access is Hadir Chat's own permissio
 disconnect and on uninstall.
 """
 import json
+import hmac
+import hashlib
 import logging
 import threading
 from datetime import timedelta
@@ -297,6 +299,71 @@ class HadirPairing(models.AbstractModel):
         bot.write({key: ops})
         self._set('rights', ','.join(sorted(set(rights or []))))
 
+    # ---------------------------------------------------------------- website widget (owner item 5, contract R9)
+    @api.model
+    def _website_config(self, inbox_id=None):
+        """Hadir's signed website config, kept for its ttl (300 s). With an inbox: also that channel's website token and
+        identity secret; the secret is kept in a system parameter only and never reaches a page or a log."""
+        key = f'website_config:{inbox_id or ""}'
+        cached = self._param(key)
+        if cached:
+            try:
+                data = json.loads(cached)
+                if fields.Datetime.now().timestamp() - data.get('_at', 0) < min(int(data.get('ttl') or 300), 300):
+                    return data
+            except ValueError:
+                pass
+        if not self._is_paired():
+            return {}
+        path = '/api/v1/hadir/odoo/website_config' + (f'?inbox_id={int(inbox_id)}' if inbox_id else '')
+        data = self._client().get_signed_answer(path)
+        widget = data.get('widget') or {}
+        if inbox_id and widget.get('identity_secret'):
+            self._set('widget_identity_secret', widget['identity_secret'])
+        widget.pop('identity_secret', None)
+        data['_at'] = fields.Datetime.now().timestamp()
+        self._set(key, json.dumps(data))
+        return data
+
+    @api.model
+    def _widget_page_data(self, path, lang, user, partner=None, product=None):
+        """What one website page needs to start the chat, or None: off, unpaired, not on the plan, or this page left out.
+        A signed-in portal or website user gets name, email and the identifier hash signed HERE with the channel's
+        identity secret; a visitor gets nothing personal."""
+        params = self.env['ir.config_parameter'].sudo()
+        if icp_get(params, 'hadir_chat.widget_enabled') not in ('True', '1', True) or not self._is_paired():
+            return None
+        inbox_id = icp_get(params, 'hadir_chat.widget_inbox_id')
+        if not inbox_id:
+            return None
+        def paths(name):
+            return [p.strip() for p in (icp_get(params, name) or '').split(',') if p.strip().startswith('/')]
+        include, exclude = paths('hadir_chat.widget_include'), paths('hadir_chat.widget_exclude')
+        if include and not any(path == p or path.startswith(p.rstrip('/') + '/') for p in include):
+            return None
+        if any(path == p or path.startswith(p.rstrip('/') + '/') for p in exclude):
+            return None
+        try:
+            data = self._website_config(inbox_id)
+        except HadirError:
+            return None
+        widget = data.get('widget') or {}
+        base_url, sdk_path = data.get('base_url') or '', data.get('sdk_path') or '/packs/js/sdk.js'
+        if not (widget.get('website_token') and base_url.startswith('https://') and sdk_path.startswith('/')) or not (data.get('plan') or {}).get('widget', True):
+            return None
+        page = {'baseUrl': base_url, 'sdkPath': sdk_path, 'websiteToken': widget['website_token'],
+                'locale': 'ar' if (lang or '').startswith('ar') else 'en', 'dir': 'rtl' if (lang or '').startswith('ar') else 'ltr',
+                'showOnMobile': icp_get(params, 'hadir_chat.widget_hide_on_phones') not in ('True', '1', True),
+                'source': 'odoo', 'context': {}}
+        if product:
+            page['context'] = {'product_id': product.id, 'product_name': product.display_name}
+        secret = self._param('widget_identity_secret')
+        if user and not user._is_public() and partner and secret:
+            identifier = f'odoo-{self.env.cr.dbname}-{partner.id}'
+            page['user'] = {'identifier': identifier, 'identifier_hash': hmac.new(secret.encode(), identifier.encode(), hashlib.sha256).hexdigest(),
+                            'name': partner.name or '', 'email': partner.email or ''}
+        return page
+
     @api.model
     def _request_members_sync(self):
         """Link every employee soon, from the heartbeat job (errors logged there, retried)."""
@@ -316,8 +383,11 @@ class HadirPairing(models.AbstractModel):
         finally:
             # Whatever Hadir answered: every key this module made goes.
             self._revoke_all()
-            for key in ('pairing_id', 'pairing_secret', 'events_url', 'members_pending', 'members_synced_at', 'engine_settings'):
+            for key in ('pairing_id', 'pairing_secret', 'events_url', 'members_pending', 'members_synced_at', 'engine_settings',
+                        'widget_identity_secret'):
                 self._set(key, False)
+            # Every cached website config (one per channel): the chat stops on the very next page.
+            self.env['ir.config_parameter'].sudo().search([('key', '=like', 'hadir_chat.website_config:%')]).unlink()
             # Every employee link ends with the pairing.
             self.env['res.users'].sudo().with_context(active_test=False).search(
                 [('hadir_link_state', '!=', False)]).write({'hadir_link_state': 'unmapped'})

@@ -36,6 +36,21 @@
                                     class="btn-link" invisible="not hadir_sync_contacts"/>
                         </setting>
                     </block>
+                    <block title="Live chat on your website">
+                        <setting string="Hadir Chat live chat" help="Shows the Hadir Chat live chat on your Odoo website pages (needs the Website app). Off until you turn it on. The sales popup («إشعار المبيعات») shows with it when it is on in Hadir Chat.">
+                            <field name="hadir_widget_enabled"/>
+                        </setting>
+                        <setting string="Website channel" help="The Hadir Chat website channel the chat belongs to." invisible="not hadir_widget_enabled">
+                            <field name="hadir_widget_inbox"/>
+                        </setting>
+                        <setting string="Pages" help="Comma-separated paths. «Only on» empty means every page; «never on» wins." invisible="not hadir_widget_enabled">
+                            <field name="hadir_widget_include" placeholder="/shop, /contactus"/>
+                            <field name="hadir_widget_exclude" placeholder="/my"/>
+                        </setting>
+                        <setting string="Phones" invisible="not hadir_widget_enabled">
+                            <field name="hadir_widget_hide_on_phones"/>
+                        </setting>
+                    </block>
                 </app>
             </xpath>
         </field>

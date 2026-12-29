@@ -107,6 +107,19 @@ class SecurityTest(unittest.TestCase):
         with self.assertRaises(hc.HadirError):
             hc.hadir_base(None, 'http://staging.hadir.test')
 
+    def test_a_signed_answer_is_used_only_when_its_signature_is_valid(self):
+        client = hc.PairedClient('https://staging.hadir.test', 'hop_test', 'hos_secret_for_tests')
+        body = b'{"ttl":300,"widget":null}'
+        good = 'sha256=' + hmac.new(b'hos_secret_for_tests', body, hashlib.sha256).hexdigest()
+        self.assertEqual(client.get_signed_answer('/api/v1/hadir/odoo/website_config', opener=lambda u, h, t: (200, body, good))['ttl'], 300)
+        for bad in ('', 'sha256=' + '0' * 64, good.replace('sha256=', 'sha1=')):
+            with self.assertRaises(hc.HadirError) as caught:
+                client.get_signed_answer('/api/v1/hadir/odoo/website_config', opener=lambda u, h, t, b=bad: (200, body, b))
+            self.assertEqual(caught.exception.code, 'answer_unsigned')
+        with self.assertRaises(hc.HadirError) as caught:
+            client.get_signed_answer('/api/v1/hadir/odoo/website_config', opener=lambda u, h, t: (404, b'{"error_code":"inbox_not_found"}', ''))
+        self.assertEqual(caught.exception.code, 'inbox_not_found')
+
     def test_a_test_address_only_from_the_server_configuration(self):
         self.assertEqual(hc.hadir_base('https://staging.hadir.test', 'https://staging.hadir.test'), 'https://staging.hadir.test')
         with self.assertRaises(hc.HadirError):
