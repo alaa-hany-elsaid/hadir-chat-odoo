@@ -1,0 +1,18 @@
+# Arabic translation of hadir_chat_pos
+msgid ""
+msgstr ""
+"Project-Id-Version: hadir_chat_pos\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+
+#. module: hadir_chat_pos
+#: model:ir.module.module,shortdesc:hadir_chat_pos.module_meta_information
+msgid "WhatsApp Inbox Connector: Point of Sale"
+msgstr "موصل صندوق واتساب: نقطة البيع"
+
+#. module: hadir_chat_pos
+#: model:ir.module.module,summary:hadir_chat_pos.module_meta_information
+msgid "Installed by itself with Point of Sale: tells Hadir Chat about till sales, payments and refunds."
+msgstr "يُثبَّت تلقائيًا مع نقطة البيع: يُبلغ حاضر شات بمبيعات الكاشير ودفعاتها ومرتجعاتها."
