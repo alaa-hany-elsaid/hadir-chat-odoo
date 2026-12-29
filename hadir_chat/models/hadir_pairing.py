@@ -270,6 +270,17 @@ class HadirPairing(models.AbstractModel):
             self._set('engine_settings', json.dumps(values, ensure_ascii=False, sort_keys=True))
 
     @api.model
+    def _apply_widget_recommended(self, values):
+        """Hadir's «تشغيل الموصى به» (settings.widget_recommended): switches the website chat on once, unless an
+        administrator already set it by hand; a later false never turns it off."""
+        if not (isinstance(values, dict) and values.get('widget_recommended')):
+            return
+        if self._param('widget_set_by_hand') or self._param('widget_recommended_applied'):
+            return
+        self._set('widget_enabled', 'True')
+        self._set('widget_recommended_applied', '1')
+
+    @api.model
     def _engine_setting(self, key, default=None):
         try:
             return (json.loads(self._param('engine_settings') or '{}')).get(key, default)
@@ -515,6 +526,7 @@ class HadirPairing(models.AbstractModel):
             self._set('mcp_choice', answer.get('mcp_choice') or 'hadir')
             self._set('events', ','.join(answer.get('events') or []))
             self._store_engine_settings(answer.get('settings'))
+            self._apply_widget_recommended(answer.get('settings'))
             if 'rights' in answer and ','.join(sorted(set(answer.get('rights') or []))) != (self._param('rights') or ''):
                 self._apply_automation_rights(answer.get('rights') or [])
             if answer.get('members_changed'):

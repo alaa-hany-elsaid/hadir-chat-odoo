@@ -17,6 +17,7 @@
                         </setting>
                         <setting string="Show Hadir chat on my website" help="Your website visitors chat with your team in Hadir Chat; the sales popup («إشعار المبيعات») shows with it when it is on in Hadir Chat. Needs the Website app.">
                             <field name="hadir_widget_enabled"/>
+                            <field name="hadir_widget_note" readonly="1" invisible="not hadir_widget_note" class="text-muted"/>
                             <field name="hadir_widget_channel_count" invisible="1"/>
                             <div invisible="not hadir_widget_enabled or hadir_widget_channel_count &lt; 2">
                                 <field name="hadir_widget_inbox" placeholder="Which website channel"/>

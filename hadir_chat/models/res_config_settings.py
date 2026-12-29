@@ -21,6 +21,21 @@ class ResConfigSettings(models.TransientModel):
     hadir_sync_contacts = fields.Boolean(string='Send customers to Hadir Chat', compute='_compute_hadir_sync_contacts',
                                          inverse='_inverse_hadir_sync_contacts')
     hadir_show_advanced = fields.Boolean(string='Show advanced options')
+    hadir_widget_note = fields.Char(compute='_compute_hadir_widget_note')
+
+    def _compute_hadir_widget_note(self):
+        pairing = self.env['hadir.pairing'].sudo()
+        note = 'شغّلناه من حاضر (تشغيل الموصى به)' if pairing._param('widget_recommended_applied') and not pairing._param('widget_set_by_hand') else False
+        for rec in self:
+            rec.hadir_widget_note = note
+
+    def set_values(self):
+        pairing = self.env['hadir.pairing'].sudo()
+        before = icp_get(self.env['ir.config_parameter'].sudo(), 'hadir_chat.widget_enabled') in ('True', '1', True)
+        super().set_values()
+        if bool(self.hadir_widget_enabled) != before:
+            # Set by hand: from now on Hadir's recommended button never changes it.
+            pairing._set('widget_set_by_hand', '1')
     hadir_widget_channel_count = fields.Integer(compute='_compute_hadir_widget_channel_count')
 
     def _compute_hadir_sync_contacts(self):
