@@ -49,7 +49,7 @@ class ResConfigSettings(models.TransientModel):
         self.env['hadir.pairing']._request_members_sync()
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
                 'params': {'type': 'success', 'title': _('Hadir Chat is linking your employees'),
-                           'message': _('Only employees who chose «Use Hadir Chat with my Odoo access» get a key.'), 'sticky': False}}
+                           'message': _('Hadir Chat maps each employee whose Odoo login is their Hadir Chat email; an administrator maps the others in Hadir Chat.'), 'sticky': False}}
 
     def action_hadir_import_customers(self):
         self.ensure_one()

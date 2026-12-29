@@ -45,6 +45,26 @@ class StockPicking(models.Model):
         return result
 
 
+class ProductProduct(models.Model):
+    _inherit = 'product.product'
+
+    def write(self, vals):
+        result = super().write(vals)
+        if {'active', 'lst_price', 'list_price', 'name', 'default_code'} & set(vals):
+            self.env['hadir.pairing']._hint('product.product', 'changed', self)
+        return result
+
+
+class ProductTemplate(models.Model):
+    _inherit = 'product.template'
+
+    def write(self, vals):
+        result = super().write(vals)
+        if {'active', 'list_price', 'name', 'is_published', 'website_published'} & set(vals):
+            self.env['hadir.pairing']._hint('product.product', 'changed', self.product_variant_ids)
+        return result
+
+
 class StockQuant(models.Model):
     _inherit = 'stock.quant'
 
@@ -130,6 +150,10 @@ class ResUsers(models.Model):
 
     def write(self, vals):
         result = super().write(vals)
+        pairing = self.env['hadir.pairing']
         if 'active' in vals:
-            self.env['hadir.pairing']._hint('res.users', 'archived' if not vals['active'] else 'created', self.filtered(lambda u: not u.share))
+            pairing._hint('res.users', 'archived' if not vals['active'] else 'created', self.filtered(lambda u: not u.share))
+        if {'login', 'email'} & set(vals):
+            # A linked employee goes back to «waiting for your confirmation» (contract v3/v4 §2).
+            pairing._hint('res.users', 'login/email changed', self.filtered(lambda u: not u.share))
         return result

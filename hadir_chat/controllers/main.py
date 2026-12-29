@@ -5,6 +5,7 @@
 /hadir/mcp               MCP (Streamable HTTP, JSON answers), Bearer = one employee's own key: every
                          tool runs with THAT Odoo user's access rights.
 """
+import hashlib
 import json
 import logging
 import time
@@ -14,7 +15,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request
 
 from ..models.hadir_client import verify
-from ..params import icp_get
+from ..params import icp_get, icp_set
 
 _logger = logging.getLogger(__name__)
 
@@ -164,6 +165,89 @@ def _schema(props, required=()):
 
 
 INT, STR = {'type': 'integer'}, {'type': 'string'}
+class ToolRefused(Exception):
+    """A staff tool that cannot run here, answered as a tool error with a stable code."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def _note(record, args):
+    """The engine's audit note («تمّت من حاضر بواسطة <الاسم>», contract v4.1 §2), posted on the record."""
+    if args.get('note') and hasattr(record, 'message_post'):
+        record.message_post(body=str(args['note'])[:500], message_type='comment', subtype_xmlid='mail.mt_note')
+
+
+def _hold_stock(env, args):
+    """Reserve the order's stock (check availability on its outgoing pickings), run by Hadir on the automation
+    user after a staff member allowed to write confirmed it in Hadir."""
+    order = env['sale.order'].browse(int(args.get('order_id') or 0)).exists()
+    if not order:
+        raise ToolRefused('needs_sales_order', 'Odoo reserves stock through a sales order.')
+    pickings = order.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel') and p.picking_type_code == 'outgoing')
+    if not pickings:
+        raise ToolRefused('not_found', 'The order has no open delivery to reserve for.')
+    pickings.action_assign()
+    _note(order, args)
+    return {'order_id': order.id, 'pickings': [{'id': p.id, 'state': p.state} for p in pickings]}
+
+
+def _confirm_delivery(env, args):
+    """Validate the order's open outgoing delivery (or the given picking), with the reserved quantities."""
+    if bool(args.get('order_id')) == bool(args.get('picking_id')):
+        raise ToolRefused('invalid_args', 'Give exactly one of order_id or picking_id.')
+    if args.get('picking_id'):
+        pickings = env['stock.picking'].browse(int(args['picking_id'])).exists()
+    else:
+        order = env['sale.order'].browse(int(args['order_id'])).exists()
+        pickings = order.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel') and p.picking_type_code == 'outgoing')
+    if not pickings:
+        raise ToolRefused('not_found', 'No open delivery.')
+    for picking in pickings:
+        for move in picking.move_ids:
+            if 'quantity_done' in move._fields:          # Odoo 16
+                move.quantity_done = move.product_uom_qty
+            else:
+                move.quantity = move.product_uom_qty
+                if 'picked' in move._fields:
+                    move.picked = True
+        picking.with_context(skip_backorder=True, skip_sms=True, skip_immediate=True).button_validate()
+        _note(picking, args)
+    return {'pickings': [{'id': p.id, 'state': p.state} for p in pickings]}
+
+
+def _record_payment(env, args):
+    """Register a customer payment on an invoice, in the invoice's own currency (never more than is open)."""
+    inv = env['account.move'].browse(int(args['invoice_id'])).exists()
+    if not inv or inv.move_type != 'out_invoice' or inv.state != 'posted':
+        raise ToolRefused('not_found', 'No posted customer invoice with that id.')
+    if args.get('currency') and args['currency'] != inv.currency_id.name:
+        raise ToolRefused('currency_mismatch', 'The payment must be in the invoice\'s currency.')
+    amount = int(args['amount_minor']) / 10 ** inv.currency_id.decimal_places
+    if amount <= 0 or amount > inv.amount_residual + 10 ** -inv.currency_id.decimal_places / 2:
+        raise ToolRefused('invalid_amount', 'The amount must be above zero and at most the open amount.')
+    vals = {'amount': amount}
+    if args.get('journal_id'):
+        vals['journal_id'] = int(args['journal_id'])
+    if args.get('reference'):
+        vals['communication'] = str(args['reference'])[:64]
+    wizard = env['account.payment.register'].with_context(active_model='account.move', active_ids=inv.ids).create(vals)
+    wizard.action_create_payments()
+    _note(inv, args)
+    return {'invoice_id': inv.id, 'payment_state': inv.payment_state}
+
+
+def _create_customer(env, args):
+    partner = env['res.partner'].create({'name': args['name'], 'phone': args.get('phone') or False,
+                                         'email': args.get('email') or False, 'customer_rank': 1})
+    _note(partner, args)
+    return {'partner_id': partner.id}
+
+
+STAFF_TOOLS = {'odoo.hold_stock', 'odoo.confirm_delivery', 'odoo.record_payment', 'odoo.create_customer'}
+
+
 TOOLS = {
     'odoo.search_partners': (_partners, 'read', 'Find customers by name, email or phone', _schema({'query': STR}, ['query'])),
     'odoo.partner_summary': (_partner_summary, 'read', 'A customer\'s balance, overdue amount and last orders', _schema({'partner_id': INT}, ['partner_id'])),
@@ -180,6 +264,15 @@ TOOLS = {
     'odoo.cancel_order': (_cancel, 'write', 'Cancel an order', _schema({'order_id': INT, 'reason': STR}, ['order_id', 'reason'])),
     'odoo.create_lead': (_create_lead, 'write', 'Create a CRM lead', _schema({'name': STR, 'partner_id': INT, 'phone': STR, 'email': STR, 'expected_revenue_minor': INT, 'currency': STR}, ['name'])),
     'odoo.log_note': (_log_note, 'write', 'Log an internal note on a record', _schema({'res_model': STR, 'res_id': INT, 'body': STR}, ['res_model', 'res_id', 'body'])),
+    'odoo.hold_stock': (_hold_stock, 'write', 'Staff (confirmed in Hadir): reserve the stock of a sales order',
+                        _schema({'order_id': INT, 'idempotency_key': STR, 'note': STR}, ['order_id', 'idempotency_key'])),
+    'odoo.confirm_delivery': (_confirm_delivery, 'write', 'Staff (confirmed in Hadir): validate the delivery of an order',
+                              _schema({'order_id': INT, 'picking_id': INT, 'idempotency_key': STR, 'note': STR}, ['idempotency_key'])),
+    'odoo.record_payment': (_record_payment, 'write', 'Staff (confirmed in Hadir): register a customer payment on an invoice',
+                            _schema({'invoice_id': INT, 'amount_minor': INT, 'currency': STR, 'journal_id': INT, 'reference': STR,
+                                     'idempotency_key': STR, 'note': STR}, ['invoice_id', 'amount_minor', 'currency', 'idempotency_key'])),
+    'odoo.create_customer': (_create_customer, 'write', 'Staff (confirmed in Hadir): create a customer',
+                             _schema({'name': STR, 'phone': STR, 'email': STR, 'idempotency_key': STR, 'note': STR}, ['name', 'idempotency_key'])),
     'odoo.schedule_activity': (_schedule, 'write', 'Schedule an activity on a record', _schema({'res_model': STR, 'res_id': INT, 'summary': STR, 'date_deadline': STR}, ['res_model', 'res_id', 'summary', 'date_deadline'])),
 }
 
@@ -261,10 +354,28 @@ class HadirController(http.Controller):
             tool = TOOLS.get(params.get('name'))
             if not tool:
                 return _json({'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32602, 'message': 'unknown tool'}})
+            args = params.get('arguments') or {}
+            seen_key = None
+            if params.get('name') in STAFF_TOOLS:
+                if not args.get('idempotency_key'):
+                    return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'isError': True, 'content': [
+                        {'type': 'text', 'text': json.dumps({'error': 'idempotency_key_required'})}]}})
+                seen_key = 'hadir_chat.tool.' + hashlib.sha256(f"{uid}:{params.get('name')}:{args['idempotency_key'][:64]}".encode()).hexdigest()[:40]
+                done = icp_get(env['ir.config_parameter'].sudo(), seen_key)
+                if done:
+                    return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': done}]}})
             try:
-                result = tool[0](env, params.get('arguments') or {})
+                result = tool[0](env, args)
+            except ToolRefused as e:
+                env.cr.rollback()
+                return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'isError': True, 'content': [
+                    {'type': 'text', 'text': json.dumps({'error': e.code, 'message': str(e)})}]}})
             except (AccessError, UserError, ValidationError, KeyError, ValueError) as e:
                 env.cr.rollback()
                 return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'isError': True, 'content': [{'type': 'text', 'text': str(e)}]}})
-            return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': json.dumps(result, ensure_ascii=False, default=str)}]}})
+            text = json.dumps(result, ensure_ascii=False, default=str)
+            if seen_key:
+                # Kept with the tool's own write, so a repeated idempotency_key returns this answer and does nothing.
+                icp_set(env['ir.config_parameter'].sudo(), seen_key, text)
+            return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': text}]}})
         return _json({'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32601, 'message': 'method not found'}})

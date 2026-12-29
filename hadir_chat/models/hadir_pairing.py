@@ -9,7 +9,7 @@ Security: every method here starts with an underscore, so no Odoo user
 can call it remotely; pairing, disconnecting and pushing employees also check for a system
 administrator inside. Hadir runs only at its own https address (or the test address in the
 server's configuration file, `hadir_chat_engine_url`), never one given as an argument. Employee
-keys only for employees who opted in themselves. Keys are revoked whatever Hadir answers, on
+no per-employee keys (contract v4.1): staff access is Hadir Chat's own permissions. Keys are revoked whatever Hadir answers, on
 disconnect and on uninstall.
 """
 import json
@@ -29,7 +29,8 @@ _logger = logging.getLogger(__name__)
 KEY_DAYS = 90            # Odoo keys last at most three months
 ROTATE_BEFORE = 7        # mint a new key 7 days before expiry, or at 80 % of its life
 MAX_CONTACT_TRIES = 8
-LINK_STATES = ('linked', 'pending_confirmation', 'unlinked', 'no_match')
+# Contract v4.1 §3: mapping only says who a reply sent from Odoo is attributed to; it grants nothing.
+LINK_STATES = ('mapped', 'unmapped')
 MEMBERS_PER_CALL = 500
 EVENTS_PER_CALL = 100
 AI_LOGIN = 'hadir.ai'
@@ -274,52 +275,12 @@ class HadirPairing(models.AbstractModel):
             user = Users.browse(int(row.get('external_user_id') or 0)).exists()
             if not user:
                 continue
-            user.hadir_link_state = row.get('status') if row.get('status') in LINK_STATES else 'unlinked'
-            if row.get('status') == 'unlinked':
-                for rec in self.env['hadir.member.key'].sudo().search([('user_id', '=', user.id), ('role', '=', 'member')]):
-                    self._revoke(rec.apikey_id)
-                    rec.unlink()
+            user.hadir_link_state = row.get('status') if row.get('status') in LINK_STATES else 'unmapped'
         self._set('members_synced_at', fields.Datetime.to_string(fields.Datetime.now()))
-
-    @api.model
-    def _link_my_account(self):
-        """«اربط حسابي بحاضر»: a single-use link (15 minutes) the employee opens and confirms inside Hadir,
-        signed in as themselves (contract v3 §2). Only for the user calling it."""
-        user = self.env.user
-        if user.share or user.id in self._technical_ids():
-            raise UserError(_('Only an employee can link their own account.'))
-        if not self._is_paired():
-            raise UserError(_('This database is not paired with Hadir Chat yet.'))
-        import secrets
-        answer = self.sudo()._client().request('POST', f'/api/v1/hadir/odoo/members/{user.id}/link_request',
-                                               {'idempotency_key': secrets.token_hex(16)})
-        user.sudo().hadir_link_state = 'pending_confirmation'
-        return answer
-
-    @api.model
-    def _complete_my_link(self, code):
-        """The 6-character code Hadir showed after «تأكيد» (contract v4 §A3), typed by the employee for their own user."""
-        user = self.env.user
-        if user.share or user.id in self._technical_ids():
-            raise UserError(_('Only an employee can link their own account.'))
-        code = (code or '').strip().upper()
-        try:
-            answer = self.sudo()._client().request('POST', f'/api/v1/hadir/odoo/members/{user.id}/link_complete', {'code': code})
-        except HadirError as e:
-            messages = {
-                'code_invalid': _('The code is not right. Check it in Hadir Chat and type it again.'),
-                'code_expired': _('The code has expired. Start again with «Link my account to Hadir Chat».'),
-                'too_many_attempts': _('Too many wrong codes. Start again with «Link my account to Hadir Chat».'),
-                'already_linked': _('This account or your Hadir Chat account is already linked. Remove the old link in Hadir Chat first.'),
-                'admin_requires_mapping': _('A Hadir Chat administrator is linked by another administrator in Hadir Chat.'),
-            }
-            raise UserError(messages.get(e.code, _('Hadir Chat did not accept the code.'))) from None
-        user.sudo().hadir_link_state = answer.get('status') if answer.get('status') in LINK_STATES else 'linked'
-        return answer
 
     # Contract v4 §E9: the automation user's rights by feature. Reads always; the Billing group (create and post
     # invoices, register payments) only while Hadir says payment links, collections or invoice-on-confirm are on.
-    ACCOUNTING_WRITE_FEATURES = ('payment_links', 'invoice_on_order_confirm')
+    ACCOUNTING_WRITE_FEATURES = ('payment_links', 'invoice_on_order_confirm', 'erp_write')
 
     @api.model
     def _apply_automation_rights(self, rights):
@@ -384,8 +345,8 @@ class HadirPairing(models.AbstractModel):
     @api.model
     def _push_members(self, users=None, first=False):
         """All internal users on the first sync, then only the ones given. Links by email in Hadir.
-        A key is made only for an employee who ticked «Use Hadir Chat with my Odoo access» in their
-        own preferences: nobody, administrators included, gets one without it."""
+        No key is made for anyone (contract v4.1): mapping only says who a reply sent from Odoo is
+        attributed to in Hadir Chat."""
         self._check_admin()
         if not self._is_paired():
             return
@@ -401,40 +362,16 @@ class HadirPairing(models.AbstractModel):
                 user = Users.browse(int(row.get('external_user_id') or 0)).exists()
                 if not user:
                     continue
-                user.sudo().hadir_link_state = row.get('status') if row.get('status') in LINK_STATES else 'unlinked'
-                if row.get('status') == 'linked' and user.active and user.hadir_key_opt_in:
-                    self._push_member_key(user)
-                elif row.get('status') == 'unlinked' or not user.active or not user.hadir_key_opt_in:
-                    for rec in self.env['hadir.member.key'].sudo().search([('user_id', '=', user.id), ('role', '=', 'member')]):
-                        self._revoke(rec.apikey_id)
-                        rec.unlink()
+                user.sudo().hadir_link_state = row.get('status') if row.get('status') in LINK_STATES else 'unmapped'
 
     @api.model
-    def _push_member_key(self, user, force=False):
-        Store = self.env['hadir.member.key'].sudo()
-        current = Store.search([('user_id', '=', user.id), ('role', '=', 'member')], limit=1)
-        if current and not force and not self._due(current):
-            return
-        key, expires, apikey_id = self._mint(user, 'member')
-        self._commit_for_hadir()        # Hadir may sign in with the key before this request ends
-        try:
-            answer = self._client().request('PUT', f'/api/v1/hadir/odoo/members/{user.id}/credential',
-                                            {'key': key, 'expires_at': expires.isoformat() + 'Z', 'scope': 'rpc'})
-        except HadirError:
-            self._revoke(apikey_id)     # never left behind when Hadir did not take it
-            self._commit_for_hadir()
-            raise
-        if answer.get('status') != 'stored':
-            self._revoke(apikey_id)
-            if current:
-                current.status = answer.get('status') or 'pending'
-            self._commit_for_hadir()
-            return
-        if current:
-            self._revoke(current.apikey_id)       # the old key goes only after Hadir stored the new one
-            current.write({'apikey_id': apikey_id, 'expires_at': expires, 'status': 'stored'})
-        else:
-            Store.create({'user_id': user.id, 'role': 'member', 'apikey_id': apikey_id, 'expires_at': expires, 'status': 'stored'})
+    def _revoke_employee_keys(self):
+        """Contract v4.1 §2: no per-employee keys. Revoke every employee key this module minted (heartbeat
+        revoke_employee_keys, the 0.3.0 migration, unpairing); the «حاضر AI» and automation keys stay."""
+        for rec in self.env['hadir.member.key'].sudo().search([('role', '=', 'member')]):
+            self._revoke(rec.apikey_id)
+            rec.unlink()
+        self.env['res.users.apikeys'].sudo().search([('name', '=', 'Hadir Chat (member)')])._remove()
 
     @api.model
     def _rotate_company_keys(self):
@@ -471,6 +408,9 @@ class HadirPairing(models.AbstractModel):
     # ---------------------------------------------------------------- heartbeat (cron, 15 min)
     @api.model
     def _cron_heartbeat(self):
+        # Staff-tool answers are kept 24 hours for their idempotency_key, then forgotten.
+        self.env['ir.config_parameter'].sudo().search([
+            ('key', '=like', 'hadir_chat.tool.%'), ('create_date', '<', fields.Datetime.now() - timedelta(days=1))]).unlink()
         self._retry_contacts()
         if not self._is_paired():
             return
@@ -496,12 +436,8 @@ class HadirPairing(models.AbstractModel):
             if answer.get('sync_members'):
                 self._push_members(first=True)
             self._rotate_company_keys()
-            for rec in self.env['hadir.member.key'].sudo().search([('role', '=', 'member')]):
-                if not rec.user_id.hadir_key_opt_in or not rec.user_id.active:
-                    self._revoke(rec.apikey_id)
-                    rec.unlink()
-                elif self._due(rec) or rec.status != 'stored':
-                    self._push_member_key(rec.user_id, force=True)
+            if answer.get('revoke_employee_keys'):
+                self._revoke_employee_keys()
         except HadirError as e:
             # Logged, not raised: the next run tries again.
             _logger.warning('Hadir Chat heartbeat failed: %s', _safe(e))

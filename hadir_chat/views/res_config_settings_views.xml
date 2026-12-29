@@ -13,7 +13,7 @@
                             Whoever controls this Odoo server can act as the employees linked in Hadir Chat. Every reply sent from
                             Odoo is recorded in Hadir Chat as <bdi>«عبر Odoo»</bdi> with the employee's name.
                         </div>
-                        <setting string="Pair with Hadir Chat" help="Paste the code from Hadir Chat. The module makes the «حاضر AI» (read only) and Hadir automation users and their keys, then links your employees by email. Only employees who turn on «Use Hadir Chat with my Odoo access» in their own preferences get a key.">
+                        <setting string="Pair with Hadir Chat" help="Paste the code from Hadir Chat. The module makes the ⁨«حاضر AI»⁩ (read only) and Hadir automation users and their keys, and sends your employees so Hadir Chat can show who replied from Odoo. What staff may see or do is set in Hadir Chat.">
                             <field name="hadir_paired" invisible="1"/>
                             <field name="hadir_pairing_code" invisible="hadir_paired" placeholder="HOP-XXXXXXXX"/>
                             <button name="action_hadir_pair" type="object" string="Pair" class="btn-primary" invisible="hadir_paired"/>

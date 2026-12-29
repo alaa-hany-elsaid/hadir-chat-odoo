@@ -1,0 +1,15 @@
+# -*- coding: utf-8 -*-
+{
+    'name': 'WhatsApp Inbox Connector: Point of Sale',
+    'summary': 'Installed by itself with Point of Sale: tells Hadir Chat about till sales, payments and refunds.',
+    'version': '20.0.0.2.2',
+    'category': 'Hidden',
+    'author': 'Hadir Chat',
+    'website': 'https://hadir.chat',
+    'license': 'LGPL-3',
+    'depends': ['hadir_chat', 'point_of_sale'],
+    'data': [],
+    'auto_install': True,
+    'installable': True,
+    'application': False,
+}
