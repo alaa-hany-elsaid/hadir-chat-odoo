@@ -13,3 +13,7 @@ class AccountMove(models.Model):
         """The customer's Hadir Chat conversations, with a reply from here (owner item 6)."""
         self.ensure_one()
         return self.env['hadir.conversations'].action_open(self.partner_id)
+
+    def action_hadir_payment_link(self):
+        self.ensure_one()
+        return self.env['hadir.pairing']._customer_link('pay', self)

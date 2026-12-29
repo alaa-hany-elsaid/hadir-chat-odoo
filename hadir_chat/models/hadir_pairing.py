@@ -391,6 +391,31 @@ class HadirPairing(models.AbstractModel):
                             'name': partner.name or '', 'email': partner.email or ''}
         return page
 
+    # ---------------------------------------------------------------- links for customers (owner item 8, contract v4 §C)
+    @api.model
+    def _customer_link(self, kind, record):
+        """A quotation accept link or an invoice payment link, made and signed by Hadir (bound to the customer, the
+        document and its amount; single use; it dies if the document changes)."""
+        import secrets
+        if not self._is_paired():
+            raise UserError(_('This database is not connected to Hadir Chat yet.'))
+        if kind == 'accept':
+            path, body = f'/api/v1/hadir/odoo/quotations/{record.id}/accept_link', {'expires_in_days': 7}
+        else:
+            path, body = f'/api/v1/hadir/odoo/invoices/{record.id}/payment_link', {}
+        body.update({'user': self.env.user.id, 'idempotency_key': secrets.token_hex(16)})
+        messages = {'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'),
+                    'not_found': _('Hadir Chat cannot find this document yet; try again in a minute.')}
+        try:
+            answer = self.sudo()._client().request('POST', path, body)
+        except HadirError as e:
+            raise UserError(messages.get(e.code, _('Hadir Chat did not make the link (%s).', e.code or e.status))) from None
+        title = _('Link for the customer to accept the quotation') if kind == 'accept' else _('Link for the customer to pay')
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'type': 'success', 'sticky': True, 'title': title,
+                           'message': _('%s — valid until %s. Send it with the WhatsApp button.', '%s', answer.get('expires_at') or ''),
+                           'links': [{'label': _('Open the link'), 'url': answer.get('url') or ''}]}}
+
     @api.model
     def _request_members_sync(self):
         """Link every employee soon, from the heartbeat job (errors logged there, retried)."""
