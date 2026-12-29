@@ -320,7 +320,7 @@ class HadirPairing(models.AbstractModel):
                 self._set(key, False)
             # Every employee link ends with the pairing.
             self.env['res.users'].sudo().with_context(active_test=False).search(
-                [('hadir_link_state', '!=', False)]).write({'hadir_link_state': 'unlinked'})
+                [('hadir_link_state', '!=', False)]).write({'hadir_link_state': 'unmapped'})
 
     @api.model
     def _revoke_all(self):
