@@ -53,6 +53,9 @@ class Engine(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
         path = self.path.split('?', 1)[0]
         if path.endswith('/hadir/odoo/pair'):
+            if str(body.get('code', '')).endswith('REFUSE'):
+                log('pair refused on purpose')
+                return self._answer(404, {'error_code': 'code_invalid'})
             creds = (body.get('credentials') or {}).get('automation') or {}
             try:
                 ok = sign_in(body.get('base_url', ''), body.get('database', ''), creds.get('login', ''), creds.get('key', ''),
@@ -71,7 +74,9 @@ class Engine(BaseHTTPRequestHandler):
     def do_PUT(self):
         body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
         path = self.path.split('?', 1)[0]
-        log(f'PUT {path} signed={bool(self.headers.get("X-Hadir-Pairing"))}')
+        rows = body.get('members') or []
+        log(f'PUT {path} signed={bool(self.headers.get("X-Hadir-Pairing"))} members={len(rows)} '
+            f'match_by={sorted({r.get("match_by") for r in rows} - {None}) or "-"} has_email_key={any("email" in r for r in rows)}')
         if path.endswith('/hadir/odoo/members'):
             return self._answer(200, {'members': [{'external_user_id': m.get('external_user_id'), 'status': 'linked'}
                                                   for m in body.get('members') or []]})

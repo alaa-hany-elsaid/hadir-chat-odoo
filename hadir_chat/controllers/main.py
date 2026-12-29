@@ -186,24 +186,44 @@ TOOLS = {
 
 class HadirController(http.Controller):
 
-    @http.route('/hadir/api/sync_members', type='http', auth='none', methods=['POST'], csrf=False, save_session=False)
-    def sync_members(self, **kw):
-        env = api.Environment(request.cr, SUPERUSER_ID, {})
+    @staticmethod
+    def _signed_by_hadir(env):
+        """True when the request is signed with this database's pairing secret and is not a replay."""
         params = env['ir.config_parameter']
         req = request.httprequest
         path = req.path + (('?' + req.query_string.decode()) if req.query_string else '')
         sig = req.headers.get('X-Hadir-Signature', '')
-        ok = (req.headers.get('X-Hadir-Pairing') == icp_get(params, 'hadir_chat.pairing_id')
+        pairing_id = icp_get(params, 'hadir_chat.pairing_id')
+        ok = (bool(pairing_id) and req.headers.get('X-Hadir-Pairing') == pairing_id
               and verify(icp_get(params, 'hadir_chat.pairing_secret'), req.headers.get('X-Hadir-Timestamp'), sig, 'POST', path, req.get_data(as_text=True))
               and sig not in _SEEN)
-        if not ok:
+        if ok:
+            _SEEN[sig] = time.time()
+        return ok
+
+    @http.route('/hadir/api/sync_members', type='http', auth='none', methods=['POST'], csrf=False, save_session=False)
+    def sync_members(self, **kw):
+        env = api.Environment(request.cr, SUPERUSER_ID, {})
+        if not self._signed_by_hadir(env):
             return _json({'error_code': 'signature_invalid'}, 401)
-        _SEEN[sig] = time.time()
         for s, t in list(_SEEN.items()):
             if time.time() - t > 600:
                 _SEEN.pop(s, None)
         env['hadir.pairing']._push_members(first=True)
         return _json({'status': 'pushed'}, 202)
+
+    @http.route('/hadir/api/settings_changed', type='http', auth='none', methods=['POST'], csrf=False, save_session=False)
+    def settings_changed(self, **kw):
+        """Engine -> module (contract v3 §7): an administrator saved the settings in Hadir; keep them at once."""
+        env = api.Environment(request.cr, SUPERUSER_ID, {})
+        if not self._signed_by_hadir(env):
+            return _json({'error_code': 'signature_invalid'}, 401)
+        try:
+            body = json.loads(request.httprequest.get_data(as_text=True) or '{}')
+        except ValueError:
+            return _json({'error_code': 'invalid_body'}, 422)
+        env['hadir.pairing']._store_engine_settings(body.get('settings'))
+        return _json({'status': 'stored'}, 200)
 
     @http.route('/hadir/mcp', type='http', auth='none', methods=['POST', 'GET'], csrf=False, save_session=False)
     def mcp(self, **kw):

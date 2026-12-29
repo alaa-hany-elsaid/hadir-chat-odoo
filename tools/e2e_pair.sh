@@ -21,14 +21,30 @@ from urllib.parse import urlsplit
 from odoo.addons.hadir_chat.models.hadir_pairing import engine_url
 print('OUT: host=' + urlsplit(engine_url()).netloc)
 P = env['hadir.pairing'].with_user(env.ref('base.user_admin'))
-before = env['res.users.apikeys'].sudo().search_count([('name', '=like', 'Hadir Chat (%')])
+keys = lambda: env['res.users.apikeys'].sudo().search_count([('name', '=like', 'Hadir Chat (%')])
+P.sudo()._action_unpair() if P._is_paired() else None
+env.cr.commit()
+# 1. A refused pairing leaves no key behind.
+before = keys()
+try:
+    P._action_pair('HOP-FAKEREFUSE')
+    print('OUT: refused pairing=unexpectedly ok')
+except Exception as e:
+    print('OUT: refused pairing=refused (%s)' % type(e).__name__)
+env.cr.rollback()
+print('OUT: keys before=%s after refusal=%s (must be equal)' % (before, keys()))
+# 2. Pairing succeeds: the stand-in engine signs in with the key before answering.
 try:
     P._action_pair('HOP-FAKE0001')
     print('OUT: pairing=ok paired=%s' % P._is_paired())
 except Exception as e:
     print('OUT: pairing=failed %s' % type(e).__name__)
 env.cr.commit()
-print('OUT: helper keys kept=%s' % env['res.users.apikeys'].sudo().search_count([('name', '=like', 'Hadir Chat (%')]))
+print('OUT: helper keys kept=%s members_pending=%s' % (keys(), P._param('members_pending')))
+# 3. Employees follow from the heartbeat job (background), by login.
+env['hadir.pairing'].sudo()._cron_heartbeat()
+env.cr.commit()
+print('OUT: after heartbeat members_pending=%s' % (P._param('members_pending') or 'cleared'))
 PY
 docker exec "$ODOO" sh -c 'cat /tmp/fake_engine.log 2>/dev/null' | sed 's/^/OUT: engine saw /'
 docker exec "$ODOO" sh -c 'pkill -f /tmp/fake_engine.py || true; rm -f /tmp/fake_engine.py /tmp/fake_engine.log /tmp/e2e.conf'

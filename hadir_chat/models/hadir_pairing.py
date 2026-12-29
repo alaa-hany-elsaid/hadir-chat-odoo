@@ -12,6 +12,7 @@ server's configuration file, `hadir_chat_engine_url`), never one given as an arg
 keys only for employees who opted in themselves. Keys are revoked whatever Hadir answers, on
 disconnect and on uninstall.
 """
+import json
 import logging
 import threading
 from datetime import timedelta
@@ -27,7 +28,7 @@ _logger = logging.getLogger(__name__)
 
 KEY_DAYS = 90            # Odoo keys last at most three months
 ROTATE_BEFORE = 7        # mint a new key 7 days before expiry, or at 80 % of its life
-LINK_STATES = ('linked', 'pending_confirmation', 'unlinked')
+LINK_STATES = ('linked', 'pending_confirmation', 'unlinked', 'no_match')
 MEMBERS_PER_CALL = 500
 EVENTS_PER_CALL = 100
 AI_LOGIN = 'hadir.ai'
@@ -165,8 +166,10 @@ class HadirPairing(models.AbstractModel):
     def _commit_for_hadir(self):
         """Commit before Hadir calls back into this database (never inside Odoo's test runner,
         whose cursor may not commit)."""
-        if not getattr(threading.current_thread(), 'testing', False):
-            self.env.cr.commit()
+        import odoo.modules.module as odoo_module
+        if getattr(odoo_module, 'current_test', None) or getattr(threading.current_thread(), 'testing', False):
+            return
+        self.env.cr.commit()
 
     @api.model
     def _time_zone(self):
@@ -238,6 +241,49 @@ class HadirPairing(models.AbstractModel):
         self._request_members_sync()
         self._commit_for_hadir()
         return answer.get('account') or {}
+
+    @api.model
+    def _store_engine_settings(self, values):
+        """The settings an administrator chose in Hadir (contract v3 §6), from the heartbeat or settings_changed."""
+        if isinstance(values, dict):
+            self._set('engine_settings', json.dumps(values, ensure_ascii=False, sort_keys=True))
+
+    @api.model
+    def _engine_setting(self, key, default=None):
+        try:
+            return (json.loads(self._param('engine_settings') or '{}')).get(key, default)
+        except ValueError:
+            return default
+
+    @api.model
+    def _read_member_states(self):
+        """Heartbeat said members_changed: GET members/status?since= and store each employee's link state."""
+        since = self._param('members_synced_at') or ''
+        answer = self._client().request('GET', '/api/v1/hadir/odoo/members/status' + (f'?since={since}' if since else ''))
+        Users = self.env['res.users'].sudo().with_context(active_test=False)
+        for row in answer.get('members') or []:
+            user = Users.browse(int(row.get('external_user_id') or 0)).exists()
+            if not user:
+                continue
+            user.hadir_link_state = row.get('status') if row.get('status') in LINK_STATES else 'unlinked'
+            if row.get('status') == 'unlinked':
+                for rec in self.env['hadir.member.key'].sudo().search([('user_id', '=', user.id), ('role', '=', 'member')]):
+                    self._revoke(rec.apikey_id)
+                    rec.unlink()
+        self._set('members_synced_at', fields.Datetime.to_string(fields.Datetime.now()))
+
+    @api.model
+    def _link_my_account(self):
+        """«اربط حسابي بحاضر»: a single-use link (15 minutes) the employee opens and confirms inside Hadir,
+        signed in as themselves (contract v3 §2). Only for the user calling it."""
+        user = self.env.user
+        if user.share or user.id in self._technical_ids():
+            raise UserError(_('Only an employee can link their own account.'))
+        if not self._is_paired():
+            raise UserError(_('This database is not paired with Hadir Chat yet.'))
+        answer = self.sudo()._client().request('POST', f'/api/v1/hadir/odoo/members/{user.id}/link_request', {})
+        user.sudo().hadir_link_state = 'pending_confirmation'
+        return answer
 
     @api.model
     def _request_members_sync(self):
@@ -388,6 +434,9 @@ class HadirPairing(models.AbstractModel):
             answer = self._client().request('POST', '/api/v1/hadir/odoo/heartbeat', body)
             self._set('mcp_choice', answer.get('mcp_choice') or 'hadir')
             self._set('events', ','.join(answer.get('events') or []))
+            self._store_engine_settings(answer.get('settings'))
+            if answer.get('members_changed'):
+                self._read_member_states()
             if answer.get('sync_members'):
                 self._push_members(first=True)
             self._rotate_company_keys()

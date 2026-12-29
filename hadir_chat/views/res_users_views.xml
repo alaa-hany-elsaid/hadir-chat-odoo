@@ -9,6 +9,8 @@
             <xpath expr="//field[@name='tz']" position="after">
                 <field name="hadir_key_opt_in" readonly="0"/>
                 <field name="hadir_link_state" readonly="1"/>
+                <button name="action_hadir_link_my_account" type="object" string="Link my account to Hadir Chat"
+                        class="btn-link" invisible="hadir_link_state == 'linked'"/>
             </xpath>
         </field>
     </record>
