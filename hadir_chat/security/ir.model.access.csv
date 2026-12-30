@@ -14,7 +14,6 @@ access_hadir_ai_res_currency,hadir ai res.currency,base.model_res_currency,group
 access_hadir_conversations_option_send,hadir.conversations.option send,hadir_chat.model_hadir_conversations_option,group_hadir_send,1,1,1,0
 access_hadir_automation_payment_transaction,payment.transaction hadir automation,payment.model_payment_transaction,group_hadir_automation,1,0,0,0
 access_hadir_automation_payment_provider,payment.provider hadir automation,payment.model_payment_provider,group_hadir_automation,1,0,0,0
-access_hadir_automation_payment_method,payment.method hadir automation,payment.model_payment_method,group_hadir_automation,1,0,0,0
 access_hadir_ai_account_payment,hadir ai account.payment (customer receipts),account.model_account_payment,group_hadir_ai_read,1,0,0,0
 access_hadir_ai_account_move_line,hadir ai account.move.line (customer invoices),account.model_account_move_line,group_hadir_ai_read,1,0,0,0
 access_hadir_ai_account_payment_term,hadir ai account.payment.term,account.model_account_payment_term,group_hadir_ai_read,1,0,0,0
