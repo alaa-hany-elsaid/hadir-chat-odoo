@@ -64,3 +64,10 @@ class TestMoney(TransactionCase):
         with self.assertRaises(HadirRefused) as caught:
             self._as_bot(other).hadir_cancel()
         self.assertEqual(caught.exception.code, 'not_own_payment')
+
+    def test_never_billing(self):
+        billing = self.env.ref('account.group_account_invoice')
+        self.bot.sudo().write({'group_ids' if 'group_ids' in self.bot._fields else 'groups_id': [(4, billing.id)]})
+        self.pairing._apply_automation_rights(['payment_links', 'invoice_on_order_confirm', 'erp_write', 'order_mark_paid'])
+        self.assertFalse(self.bot.has_group('account.group_account_invoice'), 'an older Billing grant is taken back')
+        self.assertTrue(self.bot.has_group('hadir_chat.group_hadir_right_order_mark_paid'))
