@@ -71,3 +71,14 @@ class TestMoney(TransactionCase):
         self.pairing._apply_automation_rights(['payment_links', 'invoice_on_order_confirm', 'erp_write', 'order_mark_paid'])
         self.assertFalse(self.bot.has_group('account.group_account_invoice'), 'an older Billing grant is taken back')
         self.assertTrue(self.bot.has_group('hadir_chat.group_hadir_right_order_mark_paid'))
+
+    def test_allow_partial_and_bank_reference(self):
+        self.pairing._apply_automation_rights(['bank_payments'])
+        invoice = self._as_bot(self.invoice)
+        with self.assertRaises(HadirRefused) as caught:
+            invoice.hadir_register_payment(3000, memo='HADIR-BANK-T-5', allow_partial=False)
+        self.assertEqual(caught.exception.code, 'invalid_amount')
+        answer = invoice.hadir_register_payment(10000, memo='HADIR-BANK-T-6', allow_partial=False, bank_reference='FT123')[self.invoice.id]
+        self.assertEqual(answer['outstanding_minor'], 0)
+        payment = self.env['account.payment'].browse(answer['payment_id'])
+        self.assertTrue(any('FT123' in (m.body or '') for m in payment.message_ids))
