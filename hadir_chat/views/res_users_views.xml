@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- The employee's own choice, in My Preferences. -->
-    <record id="view_users_form_simple_modif_hadir" model="ir.ui.view">
-        <field name="name">res.users.preferences.form.hadir</field>
+    <!-- Read only, on the administrator's user form: who replies sent from Odoo are attributed to in Hadir Chat. -->
+    <record id="view_users_form_hadir" model="ir.ui.view">
+        <field name="name">res.users.form.hadir</field>
         <field name="model">res.users</field>
-        <field name="inherit_id" ref="base.view_users_form_simple_modif"/>
+        <field name="inherit_id" ref="base.view_users_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='tz']" position="after">
-                <field name="hadir_key_opt_in" readonly="0"/>
+            <xpath expr="//field[@name='login']" position="after">
+                <field name="hadir_link_state" readonly="1"/>
+                <field name="hadir_pending_admin" readonly="1" attrs="{'invisible': [('hadir_pending_admin', '=', False)]}"/>
             </xpath>
         </field>
     </record>
