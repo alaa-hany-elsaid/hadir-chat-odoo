@@ -93,3 +93,24 @@ class TestMoney(TransactionCase):
             self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-7')
         self.assertEqual(caught.exception.code, 'cancelled_before')
         self.assertEqual(self.env['account.payment'].search_count([('memo' if 'memo' in payment._fields else 'ref', '=', 'HADIR-T-7')]), 1)
+
+    def test_locked_dates_are_refused_and_sale_lock_is_not(self):
+        import datetime
+        self.pairing._apply_automation_rights(['payment_record'])
+        company = self.invoice.company_id
+        day = self.invoice.invoice_date + datetime.timedelta(days=1)
+        for name in ('fiscalyear_lock_date', 'hard_lock_date'):
+            if name not in company._fields:
+                continue
+            self.env.cr.execute(f'UPDATE res_company SET {name} = %s WHERE id = %s', (day, company.id))
+            company.invalidate_recordset()
+            with self.assertRaises(HadirRefused) as caught:
+                self._as_bot(self.invoice).hadir_register_payment(1000, date=day.isoformat(), memo=f'HADIR-T-L-{name}')
+            self.assertEqual(caught.exception.code, 'period_closed')
+            self.env.cr.execute(f'UPDATE res_company SET {name} = NULL WHERE id = %s', (company.id,))
+            company.invalidate_recordset()
+        if 'sale_lock_date' in company._fields:
+            self.env.cr.execute('UPDATE res_company SET sale_lock_date = %s WHERE id = %s', (day, company.id))
+            company.invalidate_recordset()
+            answer = self._as_bot(self.invoice).hadir_register_payment(1000, date=day.isoformat(), memo='HADIR-T-L-sale')
+            self.assertFalse(answer[self.invoice.id]['duplicate'])

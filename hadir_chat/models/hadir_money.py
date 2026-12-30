@@ -48,9 +48,10 @@ def check_caller(env, *rights):
 
 def _lock_check(invoice, date):
     company = invoice.company_id
-    lock = max(filter(None, [company.fiscalyear_lock_date if 'fiscalyear_lock_date' in company._fields else None,
-                             company.period_lock_date if 'period_lock_date' in company._fields else None,
-                             company.sale_lock_date if 'sale_lock_date' in company._fields else None]), default=None)
+    # The company locks that cover a bank or cash entry, as each version has them: fiscalyear (all), period (16-17),
+    # hard (18+). The sale lock covers sale journals only: Odoo books a payment inside it on the bank's own date.
+    names = ('fiscalyear_lock_date', 'period_lock_date', 'hard_lock_date')
+    lock = max(filter(None, [company[name] for name in names if name in company._fields]), default=None)
     if lock and date <= lock:
         raise HadirRefused('period_closed', 'That date is in a closed period.')
 
