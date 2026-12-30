@@ -350,9 +350,9 @@ class HadirPairing(models.AbstractModel):
             user.hadir_pending_admin = bool(row.get('pending_admin_confirmation'))
         self._set('members_synced_at', fields.Datetime.now().strftime('%Y-%m-%dT%H:%M:%SZ'))
 
-    # Contract v4 §E9: the automation user's rights by feature. Reads always; the Billing group (create and post
-    # invoices, register payments) only while Hadir says payment links, collections or invoice-on-confirm are on.
-    ACCOUNTING_WRITE_FEATURES = ('payment_links', 'invoice_on_order_confirm', 'erp_write')
+    # Contract v4 §E9: the automation user's rights by feature. It is never given Billing (E1 check, 2026-12-30): invoices
+    # and payments go through hadir_money's methods, each behind its right group; a Billing grant left by an older
+    # version is taken back on the next heartbeat.
     RIGHT_GROUPS = ('order_mark_paid', 'cod_answer', 'payment_record', 'payment_cancel_own', 'bank_payments', 'coupon_create',
                     'order_address_edit', 'tracking_read', 'pos_read', 'accounting_read', 'reminder_note')
 
@@ -364,8 +364,7 @@ class HadirPairing(models.AbstractModel):
         if not bot or not billing:
             return
         key = 'group_ids' if 'group_ids' in bot._fields else 'groups_id'
-        want = any(r in self.ACCOUNTING_WRITE_FEATURES for r in (rights or []))
-        ops = [(4, billing.id)] if want else [(3, billing.id)]
+        ops = [(3, billing.id)]
         if readonly:
             ops.append((4, readonly.id))
         # One group per listed right (module freeze 2026-12-30): added while listed, removed when gone.
