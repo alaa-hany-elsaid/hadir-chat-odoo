@@ -51,3 +51,11 @@ class TestCoupons(TransactionCase):
         order.action_confirm()
         events = self.env.cr.postcommit.data.get('hadir_chat.events', [])
         self.assertTrue(any(e['model'] == 'loyalty.card' and e['event'] == 'used' and card.id in e['ids'] for e in events))
+
+    def test_usage_read(self):
+        self.pairing._apply_automation_rights(['coupon_create'])
+        made = self.Program.hadir_create_coupon('HADIR-T-4', 10, 'percent', name='Hadir test usage')
+        self.pairing._apply_automation_rights([])
+        usage = self.env['loyalty.card'].with_user(self.bot).browse(made['card_id']).hadir_usage()
+        self.assertEqual(usage[made['card_id']]['use_count'], 0)
+        self.assertEqual(usage[made['card_id']]['code'], 'HADIR-T-4')
