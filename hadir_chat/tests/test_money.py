@@ -82,3 +82,14 @@ class TestMoney(TransactionCase):
         self.assertEqual(answer['outstanding_minor'], 0)
         payment = self.env['account.payment'].browse(answer['payment_id'])
         self.assertTrue(any('FT123' in (m.body or '') for m in payment.message_ids))
+
+    def test_cancelled_before(self):
+        self.pairing._apply_automation_rights(['payment_record'])
+        answer = self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-7')[self.invoice.id]
+        payment = self.env['account.payment'].browse(answer['payment_id'])
+        payment.action_draft()
+        payment.action_cancel()
+        with self.assertRaises(HadirRefused) as caught:
+            self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-7')
+        self.assertEqual(caught.exception.code, 'cancelled_before')
+        self.assertEqual(self.env['account.payment'].search_count([('memo' if 'memo' in payment._fields else 'ref', '=', 'HADIR-T-7')]), 1)
