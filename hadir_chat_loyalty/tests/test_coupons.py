@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+from unittest.mock import patch
+
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.hadir_chat.models.hadir_money import HadirRefused
@@ -48,7 +50,10 @@ class TestCoupons(TransactionCase):
         for coupon, rewards in order._get_claimable_rewards().items():
             order._apply_program_reward(rewards[0], coupon)
         self.env.cr.postcommit.data['hadir_chat.events'] = []
-        order.action_confirm()
+        # A test database is not paired; hints are only queued for a paired one, and nothing is sent from a test.
+        with patch.object(type(self.env['hadir.pairing']), '_is_paired', return_value=True), \
+                patch.object(type(self.env['hadir.pairing']), '_client', return_value=None):
+            order.action_confirm()
         events = self.env.cr.postcommit.data.get('hadir_chat.events', [])
         self.assertTrue(any(e['model'] == 'loyalty.card' and e['event'] == 'used' and card.id in e['ids'] for e in events))
 
