@@ -79,10 +79,17 @@ class ResConfigSettings(models.TransientModel):
     hadir_pairing_code = fields.Char(string='Pairing code', help='HOP-… from Hadir Chat: «الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر». 30 minutes, once.')
     hadir_paired = fields.Boolean(string='Paired with Hadir Chat', compute='_compute_hadir_paired')
 
+    hadir_lost_note = fields.Char(compute='_compute_hadir_paired')
+
     def _compute_hadir_paired(self):
-        paired = self.env['hadir.pairing']._is_paired()
+        pairing = self.env['hadir.pairing'].sudo()
+        paired = pairing._is_paired()
+        reason = False if paired else pairing._param('lost_reason')
+        notes = {'unknown_pairing': _('No longer connected to Hadir Chat — connect again.'),
+                 'system_changed': _('This database is not the one connected to Hadir Chat. Connect it again with a new code from Hadir Chat.')}
         for rec in self:
             rec.hadir_paired = paired
+            rec.hadir_lost_note = notes.get(reason) if reason else False
 
     def action_hadir_pair(self):
         self.ensure_one()
