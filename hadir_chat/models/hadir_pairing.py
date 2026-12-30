@@ -287,6 +287,7 @@ class HadirPairing(models.AbstractModel):
                         'credentials_refused': _('Hadir Chat could not sign in with the keys this module made.')}
             raise UserError(messages.get(e.code, _('Hadir Chat refused the pairing: %s', e))) from None
         old = [self._param('pairing_id')]
+        self._set('lost_reason', False)
         self._set('pairing_id', answer.get('pairing_id'))
         self._set('pairing_secret', answer.get('secret'))
         self._set('events_url', answer.get('events_url'))
@@ -687,11 +688,15 @@ class HadirPairing(models.AbstractModel):
             if answer.get('revoke_employee_keys'):
                 self._revoke_employee_keys()
         except HadirError as e:
-            if e.code == 'system_changed':
-                # Hadir is paired with another database (this one was copied or restored): this one forgets the
-                # pairing, so its settings ask an administrator to connect it again with a new code.
-                _logger.warning('Hadir Chat is paired with another database; connect this one again with a new code.')
+            if e.code == 'system_changed' or (e.status == 404 and e.code == 'unknown_pairing'):
+                # system_changed: Hadir is paired with another database (this one was copied or restored).
+                # unknown_pairing (404): Hadir no longer knows this pairing (connected again to another database,
+                # or the connection was removed in Hadir). Either way this one forgets the pairing, and its
+                # settings say so until an administrator connects it again with a new code. Any other 404 is
+                # only logged: a passing error never disconnects.
+                _logger.warning('Hadir Chat no longer knows this database (%s); connect it again with a new code.', e.code)
                 self._forget_pairing()
+                self._set('lost_reason', e.code)
                 return
             # Logged, not raised: the next run tries again.
             _logger.warning('Hadir Chat heartbeat failed: %s', _safe(e))

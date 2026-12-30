@@ -1235,3 +1235,8 @@ msgstr "غيّر حاضر شات عنوان التوصيل."
 #: code:addons/hadir_chat/wizard/hadir_send_message.py:0
 msgid "This database is not the one connected to Hadir Chat. Connect it again with a new code from Hadir Chat."
 msgstr "قاعدة البيانات هذه ليست المربوطة بحاضر شات. اربطها من جديد برمز جديد من حاضر شات."
+
+#. module: hadir_chat
+#: code:addons/hadir_chat/models/res_config_settings.py:0
+msgid "No longer connected to Hadir Chat — connect again."
+msgstr "لم يعد متصلاً بحاضر — اربط من جديد"

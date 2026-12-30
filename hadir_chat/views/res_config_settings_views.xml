@@ -16,6 +16,7 @@
                                 <div class="content-group mt8">
                             <field name="hadir_paired" invisible="1"/>
                             <div attrs="{'invisible': [('hadir_paired', '=', False)]}" class="text-success fw-bold">✓ Connected to Hadir Chat</div>
+                            <div attrs="{'invisible': [('hadir_lost_note', '=', False)]}" class="text-warning fw-bold"><field name="hadir_lost_note" readonly="1" nolabel="1"/></div>
                             <div attrs="{'invisible': [('hadir_paired', '=', True)]}" class="text-muted">Not connected: paste the code from Hadir Chat.</div>
                             <field name="hadir_pairing_code" attrs="{'invisible': [('hadir_paired', '=', True)]}" placeholder="HOP-XXXXXXXX"/>
                             <button name="action_hadir_pair" type="object" string="Connect" class="btn-primary" attrs="{'invisible': [('hadir_paired', '=', True)]}"/>
