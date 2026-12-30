@@ -97,9 +97,13 @@ def record_payment(env, invoice_id, amount_minor, currency=None, journal_id=None
     memo = _payment_memo_field(Payment)
     if external_ref:
         external_ref = str(external_ref)[:64]
-        found = Payment.search([(memo, '=', external_ref), ('company_id', '=', invoice.company_id.id)], limit=1)
+        found = Payment.search([(memo, '=', external_ref), ('company_id', '=', invoice.company_id.id)], order='id desc')
+        live = found.filtered(lambda pay: pay.state in PAID_STATES)
+        if live:
+            return _answer(invoice, live[:1], True)
         if found:
-            return _answer(invoice, found, True)
+            # The merchant cancelled (or reset) our payment on purpose: never booked again under the same reference.
+            raise HadirRefused('cancelled_before', 'The payment with this reference was cancelled in Odoo.')
     digits = invoice.currency_id.decimal_places
     amount = int(amount_minor) / 10 ** digits
     half = 10 ** -digits / 2
