@@ -464,8 +464,9 @@ class HadirPairing(models.AbstractModel):
         if model == 'stock.picking':
             return record.state == 'done' and record.picking_type_code == 'outgoing'
         if model == 'account.payment':
-            # 'posted' on 16-17; in_process / paid on 18+ (found by Session 4, 2026-12-30).
-            return record.state in ('posted', 'in_process', 'paid') and record.payment_type == 'inbound' and record.partner_type == 'customer'
+            # hadir_money.PAID_STATES: 'posted' on 16-17, in_process / paid on 18-19, paid / reconciled on 20.
+            from .hadir_money import PAID_STATES
+            return record.state in PAID_STATES and record.payment_type == 'inbound' and record.partner_type == 'customer'
         return False
 
     @api.model
