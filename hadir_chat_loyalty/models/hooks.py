@@ -18,3 +18,31 @@ class LoyaltyCard(models.Model):
         if {'use_count', 'points'} & set(vals):
             self.env['hadir.pairing']._hint('loyalty.card', 'used', self)
         return result
+
+
+class SaleOrderCoupons(models.Model):
+    """H7 from the order side: Odoo 18+ redeems a coupon without writing the card (its points come from the order's
+    loyalty lines), so the card hook above never sees a use. A confirmed or cancelled order hints every coupon it used."""
+    _inherit = 'sale.order'
+
+    def _hadir_used_cards(self):
+        cards = self.env['loyalty.card']
+        for order in self:
+            if 'coupon_id' in order.order_line._fields:
+                cards |= order.order_line.coupon_id
+            if 'applied_coupon_ids' in order._fields:
+                cards |= order.applied_coupon_ids
+            if 'coupon_point_ids' in order._fields:
+                cards |= order.coupon_point_ids.coupon_id
+        return cards.filtered(lambda card: card.program_id.program_type in ('coupons', 'promo_code', 'next_order_coupons', 'gift_card', 'ewallet'))
+
+    def action_confirm(self):
+        result = super().action_confirm()
+        self.env['hadir.pairing']._hint('loyalty.card', 'used', self._hadir_used_cards())
+        return result
+
+    def _action_cancel(self):
+        cards = self._hadir_used_cards()
+        result = super()._action_cancel()
+        self.env['hadir.pairing']._hint('loyalty.card', 'used', cards)
+        return result
