@@ -8,7 +8,7 @@
     'website': 'https://hadir.chat',
     'license': 'LGPL-3',
     'depends': ['hadir_chat', 'point_of_sale'],
-    'data': [],
+    'data': ['security/ir.access.csv'],
     'auto_install': True,
     'installable': True,
     'application': False,

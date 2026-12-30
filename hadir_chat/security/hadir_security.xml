@@ -19,4 +19,41 @@
         <field name="name">Hadir Automation</field>
     </record>
 
+    <!-- One group per right the engine lists in the heartbeat (module freeze 2026-12-30). Held only by the automation
+         user while listed; models a right needs that the user cannot already use are granted to its group. Money
+         writes go through the module's own methods (models/hadir_money.py), never Billing. -->
+    <record id="group_hadir_right_order_mark_paid" model="res.groups">
+        <field name="name">Hadir Automation: mark orders paid</field>
+    </record>
+    <record id="group_hadir_right_cod_answer" model="res.groups">
+        <field name="name">Hadir Automation: answer cash-on-delivery orders</field>
+    </record>
+    <record id="group_hadir_right_payment_record" model="res.groups">
+        <field name="name">Hadir Automation: record payments</field>
+    </record>
+    <record id="group_hadir_right_payment_cancel_own" model="res.groups">
+        <field name="name">Hadir Automation: cancel its own payments</field>
+    </record>
+    <record id="group_hadir_right_bank_payments" model="res.groups">
+        <field name="name">Hadir Automation: payments from bank messages</field>
+    </record>
+    <record id="group_hadir_right_coupon_create" model="res.groups">
+        <field name="name">Hadir Automation: create coupons</field>
+    </record>
+    <record id="group_hadir_right_order_address_edit" model="res.groups">
+        <field name="name">Hadir Automation: edit an order's delivery address</field>
+    </record>
+    <record id="group_hadir_right_tracking_read" model="res.groups">
+        <field name="name">Hadir Automation: read tracking</field>
+    </record>
+    <record id="group_hadir_right_pos_read" model="res.groups">
+        <field name="name">Hadir Automation: read Point of Sale</field>
+    </record>
+    <record id="group_hadir_right_accounting_read" model="res.groups">
+        <field name="name">Hadir Automation: read accounting</field>
+    </record>
+    <record id="group_hadir_right_reminder_note" model="res.groups">
+        <field name="name">Hadir Automation: note payment reminders</field>
+    </record>
+
 </odoo>

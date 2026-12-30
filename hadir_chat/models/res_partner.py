@@ -63,7 +63,10 @@ class ResPartner(models.Model):
 
     def write(self, vals):
         result = super().write(vals)
-        if {'name', 'phone', 'mobile', 'email'} & set(vals):
+        # Contact fields, and (module freeze 2026-12-30, Session 4 H5) salesperson, credit limit, payment terms, tags,
+        # company and archiving.
+        if {'name', 'phone', 'mobile', 'email', 'user_id', 'credit_limit', 'property_payment_term_id', 'category_id',
+                'parent_id', 'active'} & set(vals):
             self._hadir_push()
             self.env['hadir.pairing']._hint('res.partner', 'changed', self)
         return result

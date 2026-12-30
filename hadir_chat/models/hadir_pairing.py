@@ -219,6 +219,17 @@ class HadirPairing(models.AbstractModel):
             return
         self.env.cr.commit()
 
+    # What this module can do (Session 4, module freeze 2026-12-30): the engine never asks an older module for it.
+    CAPABILITIES = ('payment_hints_v2', 'due_hints', 'bank_payments', 'record_payment_v2', 'money_methods')
+
+    @api.model
+    def _features(self):
+        """Installed apps the engine needs to know about (M2): Point of Sale, Loyalty (coupons), Delivery (carriers)."""
+        Module = self.env['ir.module.module'].sudo()
+        installed = set(Module.search([('state', '=', 'installed'), ('name', 'in', ('point_of_sale', 'loyalty', 'delivery', 'stock_delivery'))]).mapped('name'))
+        return {'pos': 'point_of_sale' in installed, 'loyalty': 'loyalty' in installed,
+                'delivery': bool({'delivery', 'stock_delivery'} & installed)}
+
     @api.model
     def _time_zone(self):
         """The administrator's time zone, else the company partner's, else UTC: Odoo keeps dates in UTC
@@ -342,6 +353,8 @@ class HadirPairing(models.AbstractModel):
     # Contract v4 §E9: the automation user's rights by feature. Reads always; the Billing group (create and post
     # invoices, register payments) only while Hadir says payment links, collections or invoice-on-confirm are on.
     ACCOUNTING_WRITE_FEATURES = ('payment_links', 'invoice_on_order_confirm', 'erp_write')
+    RIGHT_GROUPS = ('order_mark_paid', 'cod_answer', 'payment_record', 'payment_cancel_own', 'bank_payments', 'coupon_create',
+                    'order_address_edit', 'tracking_read', 'pos_read', 'accounting_read', 'reminder_note')
 
     @api.model
     def _apply_automation_rights(self, rights):
@@ -355,8 +368,14 @@ class HadirPairing(models.AbstractModel):
         ops = [(4, billing.id)] if want else [(3, billing.id)]
         if readonly:
             ops.append((4, readonly.id))
+        # One group per listed right (module freeze 2026-12-30): added while listed, removed when gone.
+        listed = set(rights or [])
+        for right in self.RIGHT_GROUPS:
+            group = self.env.ref(f'hadir_chat.group_hadir_right_{right}', raise_if_not_found=False)
+            if group:
+                ops.append((4, group.id) if right in listed else (3, group.id))
         bot.write({key: ops})
-        self._set('rights', ','.join(sorted(set(rights or []))))
+        self._set('rights', ','.join(sorted(listed)))
 
     # ---------------------------------------------------------------- website widget (owner item 5, contract R9)
     @api.model
@@ -445,7 +464,8 @@ class HadirPairing(models.AbstractModel):
         if model == 'stock.picking':
             return record.state == 'done' and record.picking_type_code == 'outgoing'
         if model == 'account.payment':
-            return record.state == 'posted' and record.payment_type == 'inbound' and record.partner_type == 'customer'
+            # 'posted' on 16-17; in_process / paid on 18+ (found by Session 4, 2026-12-30).
+            return record.state in ('posted', 'in_process', 'paid') and record.payment_type == 'inbound' and record.partner_type == 'customer'
         return False
 
     @api.model
@@ -633,7 +653,8 @@ class HadirPairing(models.AbstractModel):
             except Exception as e:  # noqa: BLE001 -- any failure: logged, the flag stays, the next run retries
                 _logger.warning('Hadir Chat could not link employees yet: %s', _safe(e))
         body = {'version': release.major_version, 'module_version': self._module_version(), 'modules': self._installed_modules(),
-                'companies': self._companies(), 'time_zone': self._time_zone()}
+                'companies': self._companies(), 'time_zone': self._time_zone(),
+                'features': self._features(), 'capabilities': list(self.CAPABILITIES)}
         if self._mcp():
             body['mcp'] = self._mcp()
         try:

@@ -8,3 +8,4 @@ from . import stock_picking
 from . import hadir_pairing
 from . import hadir_hooks
 from . import res_users
+from . import hadir_money

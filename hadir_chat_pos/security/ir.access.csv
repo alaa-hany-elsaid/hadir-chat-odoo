@@ -1,0 +1,7 @@
+id,name,model_id,group_id/id,operation,domain
+access_hadir_pos_read_order,pos.order hadir pos_read,pos.order,hadir_chat.group_hadir_right_pos_read,r,
+access_hadir_pos_read_line,pos.order.line hadir pos_read,pos.order.line,hadir_chat.group_hadir_right_pos_read,r,
+access_hadir_pos_read_payment,pos.payment hadir pos_read,pos.payment,hadir_chat.group_hadir_right_pos_read,r,
+access_hadir_pos_read_method,pos.payment.method hadir pos_read,pos.payment.method,hadir_chat.group_hadir_right_pos_read,r,
+access_hadir_pos_read_session,pos.session hadir pos_read,pos.session,hadir_chat.group_hadir_right_pos_read,r,
+access_hadir_pos_read_config,pos.config hadir pos_read,pos.config,hadir_chat.group_hadir_right_pos_read,r,

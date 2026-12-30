@@ -218,24 +218,19 @@ def _confirm_delivery(env, args):
 
 
 def _record_payment(env, args):
-    """Register a customer payment on an invoice, in the invoice's own currency (never more than is open)."""
-    inv = env['account.move'].browse(int(args['invoice_id'])).exists()
-    if not inv or inv.move_type != 'out_invoice' or inv.state != 'posted':
-        raise ToolRefused('not_found', 'No posted customer invoice with that id.')
-    if args.get('currency') and args['currency'] != inv.currency_id.name:
-        raise ToolRefused('currency_mismatch', 'The payment must be in the invoice\'s currency.')
-    amount = int(args['amount_minor']) / 10 ** inv.currency_id.decimal_places
-    if amount <= 0 or amount > inv.amount_residual + 10 ** -inv.currency_id.decimal_places / 2:
-        raise ToolRefused('invalid_amount', 'The amount must be above zero and at most the open amount.')
-    vals = {'amount': amount}
-    if args.get('journal_id'):
-        vals['journal_id'] = int(args['journal_id'])
-    if args.get('reference'):
-        vals['communication'] = str(args['reference'])[:64]
-    wizard = env['account.payment.register'].with_context(active_model='account.move', active_ids=inv.ids).create(vals)
-    wizard.action_create_payments()
-    _note(inv, args)
-    return {'invoice_id': inv.id, 'payment_state': inv.payment_state}
+    """Register a customer payment on an invoice (v2, module freeze 2026-12-30): in the invoice's own currency, never
+    more than is open, optional date / external_ref / allow_partial, a duplicate external_ref returns the same payment."""
+    from ..models.hadir_money import HadirRefused, record_payment
+    try:
+        answer = record_payment(env, args['invoice_id'], args['amount_minor'], currency=args.get('currency'),
+                                journal_id=args.get('journal_id'), payment_date=args.get('payment_date'),
+                                external_ref=args.get('external_ref'), allow_partial=args.get('allow_partial', True),
+                                reference=args.get('reference'))
+    except HadirRefused as e:
+        raise ToolRefused(e.code, str(e).split(': ', 1)[-1]) from None
+    if not answer['duplicate']:
+        _note(env['account.move'].browse(answer['invoice_id']), args)
+    return answer
 
 
 def _create_customer(env, args):
@@ -270,6 +265,7 @@ TOOLS = {
                               _schema({'order_id': INT, 'picking_id': INT, 'idempotency_key': STR, 'note': STR}, ['idempotency_key'])),
     'odoo.record_payment': (_record_payment, 'write', 'Staff (confirmed in Hadir): register a customer payment on an invoice',
                             _schema({'invoice_id': INT, 'amount_minor': INT, 'currency': STR, 'journal_id': INT, 'reference': STR,
+                                     'payment_date': STR, 'external_ref': STR, 'allow_partial': {'type': 'boolean'},
                                      'idempotency_key': STR, 'note': STR}, ['invoice_id', 'amount_minor', 'currency', 'idempotency_key'])),
     'odoo.create_customer': (_create_customer, 'write', 'Staff (confirmed in Hadir): create a customer',
                              _schema({'name': STR, 'phone': STR, 'email': STR, 'idempotency_key': STR, 'note': STR}, ['name', 'idempotency_key'])),
