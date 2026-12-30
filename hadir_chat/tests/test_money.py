@@ -1,0 +1,66 @@
+# -*- coding: utf-8 -*-
+"""Money writes (models/hadir_money.py, module freeze 2026-12-30): who may call them, the right that must be listed,
+the HADIR- memo, the open amount, the duplicate external reference, and cancelling only Hadir's own payments."""
+from odoo.exceptions import AccessError
+from odoo.tests.common import TransactionCase, tagged
+
+from ..models.hadir_money import HadirRefused
+
+
+@tagged('post_install', '-at_install')
+class TestMoney(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.pairing = cls.env['hadir.pairing'].sudo()
+        cls.bot = cls.pairing._bot_user()
+        cls.partner = cls.env['res.partner'].create({'name': 'Test Customer (made up)'})
+        product = cls.env['product.product'].create({'name': 'Test product', 'list_price': 100.0})
+        cls.invoice = cls.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': cls.partner.id,
+            'invoice_line_ids': [(0, 0, {'product_id': product.id, 'quantity': 1, 'price_unit': 100.0, 'tax_ids': [(6, 0, [])]})],
+        })
+        cls.invoice.action_post()
+        if not cls.env['account.journal'].search([('type', '=', 'bank'), ('company_id', '=', cls.invoice.company_id.id)], limit=1):
+            cls.env['account.journal'].create({'name': 'Test bank', 'type': 'bank', 'code': 'TBNK', 'company_id': cls.invoice.company_id.id})
+
+    def _as_bot(self, record):
+        return record.with_user(self.bot)
+
+    def test_refused_without_the_right_and_for_other_users(self):
+        self.pairing._apply_automation_rights([])
+        with self.assertRaises(HadirRefused) as caught:
+            self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-1')
+        self.assertEqual(caught.exception.code, 'right_missing')
+        self.pairing._apply_automation_rights(['payment_record'])
+        with self.assertRaises(AccessError):
+            self.invoice.with_user(self.env.ref('base.user_admin')).hadir_register_payment(1000, memo='HADIR-T-1')
+
+    def test_memo_amount_and_duplicate(self):
+        self.pairing._apply_automation_rights(['payment_record'])
+        invoice = self._as_bot(self.invoice)
+        with self.assertRaises(HadirRefused) as caught:
+            invoice.hadir_register_payment(1000, memo='BANK-1')
+        self.assertEqual(caught.exception.code, 'memo_not_hadir')
+        with self.assertRaises(HadirRefused) as caught:
+            invoice.hadir_register_payment(10 ** 9, memo='HADIR-T-2')
+        self.assertEqual(caught.exception.code, 'invalid_amount')
+        first = invoice.hadir_register_payment(4000, memo='HADIR-T-3')[self.invoice.id]
+        again = invoice.hadir_register_payment(4000, memo='HADIR-T-3')[self.invoice.id]
+        self.assertFalse(first['duplicate'])
+        self.assertTrue(again['duplicate'])
+        self.assertEqual(again['payment_id'], first['payment_id'], 'a retried transfer books nothing new')
+        self.assertEqual(first['outstanding_minor'], 6000)
+
+    def test_cancel_only_own_payments(self):
+        self.pairing._apply_automation_rights(['payment_record', 'payment_cancel_own'])
+        answer = self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-4')[self.invoice.id]
+        own = self.env['account.payment'].browse(answer['payment_id'])
+        self.assertEqual(self._as_bot(own).hadir_cancel(), {own.id: 'cancelled'})
+        self.assertEqual(self.invoice.amount_residual, 100.0)
+        other = self.env['account.payment'].create({'payment_type': 'inbound', 'partner_type': 'customer',
+                                                    'partner_id': self.partner.id, 'amount': 5.0})
+        with self.assertRaises(HadirRefused) as caught:
+            self._as_bot(other).hadir_cancel()
+        self.assertEqual(caught.exception.code, 'not_own_payment')

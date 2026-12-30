@@ -5,6 +5,7 @@
 /hadir/mcp               MCP (Streamable HTTP, JSON answers), Bearer = one employee's own key: every
                          tool runs with THAT Odoo user's access rights.
 """
+import hashlib
 import json
 import logging
 import time
@@ -14,7 +15,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.http import request
 
 from ..models.hadir_client import verify
-from ..params import icp_get
+from ..params import icp_get, icp_set
 
 _logger = logging.getLogger(__name__)
 
@@ -164,6 +165,84 @@ def _schema(props, required=()):
 
 
 INT, STR = {'type': 'integer'}, {'type': 'string'}
+class ToolRefused(Exception):
+    """A staff tool that cannot run here, answered as a tool error with a stable code."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def _note(record, args):
+    """The engine's audit note («تمّت من حاضر بواسطة <الاسم>», contract v4.1 §2), posted on the record."""
+    if args.get('note') and hasattr(record, 'message_post'):
+        record.message_post(body=str(args['note'])[:500], message_type='comment', subtype_xmlid='mail.mt_note')
+
+
+def _hold_stock(env, args):
+    """Reserve the order's stock (check availability on its outgoing pickings), run by Hadir on the automation
+    user after a staff member allowed to write confirmed it in Hadir."""
+    order = env['sale.order'].browse(int(args.get('order_id') or 0)).exists()
+    if not order:
+        raise ToolRefused('needs_sales_order', 'Odoo reserves stock through a sales order.')
+    pickings = order.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel') and p.picking_type_code == 'outgoing')
+    if not pickings:
+        raise ToolRefused('not_found', 'The order has no open delivery to reserve for.')
+    pickings.action_assign()
+    _note(order, args)
+    return {'order_id': order.id, 'pickings': [{'id': p.id, 'state': p.state} for p in pickings]}
+
+
+def _confirm_delivery(env, args):
+    """Validate the order's open outgoing delivery (or the given picking), with the reserved quantities."""
+    if bool(args.get('order_id')) == bool(args.get('picking_id')):
+        raise ToolRefused('invalid_args', 'Give exactly one of order_id or picking_id.')
+    if args.get('picking_id'):
+        pickings = env['stock.picking'].browse(int(args['picking_id'])).exists()
+    else:
+        order = env['sale.order'].browse(int(args['order_id'])).exists()
+        pickings = order.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel') and p.picking_type_code == 'outgoing')
+    if not pickings:
+        raise ToolRefused('not_found', 'No open delivery.')
+    for picking in pickings:
+        for move in picking.move_ids:
+            if 'quantity_done' in move._fields:          # Odoo 16
+                move.quantity_done = move.product_uom_qty
+            else:
+                move.quantity = move.product_uom_qty
+                if 'picked' in move._fields:
+                    move.picked = True
+        picking.with_context(skip_backorder=True, skip_sms=True, skip_immediate=True).button_validate()
+        _note(picking, args)
+    return {'pickings': [{'id': p.id, 'state': p.state} for p in pickings]}
+
+
+def _record_payment(env, args):
+    """Register a customer payment on an invoice (v2, module freeze 2026-12-30): in the invoice's own currency, never
+    more than is open, optional date / external_ref / allow_partial, a duplicate external_ref returns the same payment."""
+    from ..models.hadir_money import HadirRefused, record_payment
+    try:
+        answer = record_payment(env, args['invoice_id'], args['amount_minor'], currency=args.get('currency'),
+                                journal_id=args.get('journal_id'), payment_date=args.get('payment_date'),
+                                external_ref=args.get('external_ref'), allow_partial=args.get('allow_partial', True),
+                                reference=args.get('reference'))
+    except HadirRefused as e:
+        raise ToolRefused(e.code, str(e).split(': ', 1)[-1]) from None
+    if not answer['duplicate']:
+        _note(env['account.move'].browse(answer['invoice_id']), args)
+    return answer
+
+
+def _create_customer(env, args):
+    partner = env['res.partner'].create({'name': args['name'], 'phone': args.get('phone') or False,
+                                         'email': args.get('email') or False, 'customer_rank': 1})
+    _note(partner, args)
+    return {'partner_id': partner.id}
+
+
+STAFF_TOOLS = {'odoo.hold_stock', 'odoo.confirm_delivery', 'odoo.record_payment', 'odoo.create_customer'}
+
+
 TOOLS = {
     'odoo.search_partners': (_partners, 'read', 'Find customers by name, email or phone', _schema({'query': STR}, ['query'])),
     'odoo.partner_summary': (_partner_summary, 'read', 'A customer\'s balance, overdue amount and last orders', _schema({'partner_id': INT}, ['partner_id'])),
@@ -180,30 +259,63 @@ TOOLS = {
     'odoo.cancel_order': (_cancel, 'write', 'Cancel an order', _schema({'order_id': INT, 'reason': STR}, ['order_id', 'reason'])),
     'odoo.create_lead': (_create_lead, 'write', 'Create a CRM lead', _schema({'name': STR, 'partner_id': INT, 'phone': STR, 'email': STR, 'expected_revenue_minor': INT, 'currency': STR}, ['name'])),
     'odoo.log_note': (_log_note, 'write', 'Log an internal note on a record', _schema({'res_model': STR, 'res_id': INT, 'body': STR}, ['res_model', 'res_id', 'body'])),
+    'odoo.hold_stock': (_hold_stock, 'write', 'Staff (confirmed in Hadir): reserve the stock of a sales order',
+                        _schema({'order_id': INT, 'idempotency_key': STR, 'note': STR}, ['order_id', 'idempotency_key'])),
+    'odoo.confirm_delivery': (_confirm_delivery, 'write', 'Staff (confirmed in Hadir): validate the delivery of an order',
+                              _schema({'order_id': INT, 'picking_id': INT, 'idempotency_key': STR, 'note': STR}, ['idempotency_key'])),
+    'odoo.record_payment': (_record_payment, 'write', 'Staff (confirmed in Hadir): register a customer payment on an invoice',
+                            _schema({'invoice_id': INT, 'amount_minor': INT, 'currency': STR, 'journal_id': INT, 'reference': STR,
+                                     'payment_date': STR, 'external_ref': STR, 'allow_partial': {'type': 'boolean'},
+                                     'idempotency_key': STR, 'note': STR}, ['invoice_id', 'amount_minor', 'currency', 'idempotency_key'])),
+    'odoo.create_customer': (_create_customer, 'write', 'Staff (confirmed in Hadir): create a customer',
+                             _schema({'name': STR, 'phone': STR, 'email': STR, 'idempotency_key': STR, 'note': STR}, ['name', 'idempotency_key'])),
     'odoo.schedule_activity': (_schedule, 'write', 'Schedule an activity on a record', _schema({'res_model': STR, 'res_id': INT, 'summary': STR, 'date_deadline': STR}, ['res_model', 'res_id', 'summary', 'date_deadline'])),
 }
 
 
 class HadirController(http.Controller):
 
-    @http.route('/hadir/api/sync_members', type='http', auth='none', methods=['POST'], csrf=False, save_session=False)
-    def sync_members(self, **kw):
-        env = api.Environment(request.cr, SUPERUSER_ID, {})
+    @staticmethod
+    def _signed_by_hadir(env):
+        """True when the request is signed with this database's pairing secret and is not a replay."""
         params = env['ir.config_parameter']
         req = request.httprequest
         path = req.path + (('?' + req.query_string.decode()) if req.query_string else '')
         sig = req.headers.get('X-Hadir-Signature', '')
-        ok = (req.headers.get('X-Hadir-Pairing') == icp_get(params, 'hadir_chat.pairing_id')
+        pairing_id = icp_get(params, 'hadir_chat.pairing_id')
+        ok = (bool(pairing_id) and req.headers.get('X-Hadir-Pairing') == pairing_id
               and verify(icp_get(params, 'hadir_chat.pairing_secret'), req.headers.get('X-Hadir-Timestamp'), sig, 'POST', path, req.get_data(as_text=True))
               and sig not in _SEEN)
-        if not ok:
+        if ok:
+            _SEEN[sig] = time.time()
+        return ok
+
+    @http.route('/hadir/api/sync_members', type='http', auth='none', methods=['POST'], csrf=False, save_session=False)
+    def sync_members(self, **kw):
+        env = api.Environment(request.cr, SUPERUSER_ID, {})
+        if not self._signed_by_hadir(env):
             return _json({'error_code': 'signature_invalid'}, 401)
-        _SEEN[sig] = time.time()
         for s, t in list(_SEEN.items()):
             if time.time() - t > 600:
                 _SEEN.pop(s, None)
         env['hadir.pairing']._push_members(first=True)
         return _json({'status': 'pushed'}, 202)
+
+    @http.route('/hadir/api/settings_changed', type='http', auth='none', methods=['POST'], csrf=False, save_session=False)
+    def settings_changed(self, **kw):
+        """Engine -> module (contract v3 §7): an administrator saved the settings in Hadir; keep them at once."""
+        env = api.Environment(request.cr, SUPERUSER_ID, {})
+        if not self._signed_by_hadir(env):
+            return _json({'error_code': 'signature_invalid'}, 401)
+        try:
+            body = json.loads(request.httprequest.get_data(as_text=True) or '{}')
+        except ValueError:
+            return _json({'error_code': 'invalid_body'}, 422)
+        env['hadir.pairing']._store_engine_settings(body.get('settings'))
+        env['hadir.pairing']._apply_widget_recommended(body.get('settings'))
+        if isinstance(body.get('rights'), list):
+            env['hadir.pairing']._apply_automation_rights(body['rights'])
+        return _json({'status': 'stored'}, 200)
 
     @http.route('/hadir/mcp', type='http', auth='none', methods=['POST', 'GET'], csrf=False, save_session=False)
     def mcp(self, **kw):
@@ -239,10 +351,28 @@ class HadirController(http.Controller):
             tool = TOOLS.get(params.get('name'))
             if not tool:
                 return _json({'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32602, 'message': 'unknown tool'}})
+            args = params.get('arguments') or {}
+            seen_key = None
+            if params.get('name') in STAFF_TOOLS:
+                if not args.get('idempotency_key'):
+                    return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'isError': True, 'content': [
+                        {'type': 'text', 'text': json.dumps({'error': 'idempotency_key_required'})}]}})
+                seen_key = 'hadir_chat.tool.' + hashlib.sha256(f"{uid}:{params.get('name')}:{args['idempotency_key'][:64]}".encode()).hexdigest()[:40]
+                done = icp_get(env['ir.config_parameter'].sudo(), seen_key)
+                if done:
+                    return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': done}]}})
             try:
-                result = tool[0](env, params.get('arguments') or {})
+                result = tool[0](env, args)
+            except ToolRefused as e:
+                env.cr.rollback()
+                return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'isError': True, 'content': [
+                    {'type': 'text', 'text': json.dumps({'error': e.code, 'message': str(e)})}]}})
             except (AccessError, UserError, ValidationError, KeyError, ValueError) as e:
                 env.cr.rollback()
                 return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'isError': True, 'content': [{'type': 'text', 'text': str(e)}]}})
-            return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': json.dumps(result, ensure_ascii=False, default=str)}]}})
+            text = json.dumps(result, ensure_ascii=False, default=str)
+            if seen_key:
+                # Kept with the tool's own write, so a repeated idempotency_key returns this answer and does nothing.
+                icp_set(env['ir.config_parameter'].sudo(), seen_key, text)
+            return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': text}]}})
         return _json({'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32601, 'message': 'method not found'}})
