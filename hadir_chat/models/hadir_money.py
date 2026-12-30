@@ -91,6 +91,8 @@ def record_payment(env, invoice_id, amount_minor, currency=None, journal_id=None
     if currency and currency != invoice.currency_id.name:
         raise HadirRefused('currency_mismatch', 'The payment must be in the invoice\'s currency.')
     env.cr.execute('SELECT id FROM account_move WHERE id = %s FOR UPDATE', (invoice.id,))
+    # What is open is read again under the lock: a call that waited for another sees that one's payment.
+    invoice.invalidate_recordset()
     Payment = env['account.payment'].sudo()
     memo = _payment_memo_field(Payment)
     if external_ref:
@@ -151,14 +153,24 @@ class AccountMove(models.Model):
         self.sudo().action_post()
         return {m.id: m.state for m in self}
 
-    def hadir_register_payment(self, amount_minor, journal_id=None, date=None, memo=None):
-        """{invoice_id: answer}: one payment on each posted customer invoice; `memo` must start HADIR-."""
+    def hadir_register_payment(self, amount_minor, journal_id=None, date=None, memo=None, allow_partial=True,
+                               bank_reference=None):
+        """{invoice_id: answer}: one payment on each posted customer invoice; `memo` must start HADIR-. allow_partial
+        False: refused unless it closes the invoice, checked under the invoice's lock. bank_reference (the bank's own
+        reference of a transfer) is kept as a note on the payment; the memo stays Hadir's."""
         check_caller(self.env, 'order_mark_paid', 'payment_record', 'bank_payments')
         if not (memo or '').startswith(HADIR_PREFIX):
             raise HadirRefused('memo_not_hadir', 'The memo must start with HADIR-.')
-        return {move.id: record_payment(self.env, move.id, amount_minor, journal_id=journal_id, payment_date=date,
-                                        external_ref=memo if len(self) == 1 else f'{memo}-{i + 1}')
-                for i, move in enumerate(self)}
+        out = {}
+        for i, move in enumerate(self):
+            answer = record_payment(self.env, move.id, amount_minor, journal_id=journal_id, payment_date=date,
+                                    external_ref=memo if len(self) == 1 else f'{memo}-{i + 1}', allow_partial=allow_partial)
+            if bank_reference and not answer.get('duplicate'):
+                payment = self.env['account.payment'].sudo().browse(answer['payment_id'])
+                payment.message_post(body=_('Bank reference: %s', str(bank_reference)[:64]), subtype_xmlid='mail.mt_note',
+                                     author_id=self.env.user.partner_id.id)
+            out[move.id] = answer
+        return out
 
 
 class AccountPayment(models.Model):
