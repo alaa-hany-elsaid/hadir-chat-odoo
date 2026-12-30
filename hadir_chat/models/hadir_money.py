@@ -31,6 +31,15 @@ class HadirRefused(UserError):
         super().__init__(f'{code}: {message}')
 
 
+
+def _can_read(records):
+    """records.check_access('read') on Odoo 18+; check_access_rights + check_access_rule on 16-17."""
+    if hasattr(records, 'check_access'):
+        records.check_access('read')
+    else:
+        records.check_access_rights('read')
+        records.check_access_rule('read')
+
 def _payment_memo_field(payment_model):
     return 'memo' if 'memo' in payment_model._fields else 'ref'
 
@@ -88,7 +97,7 @@ def record_payment(env, invoice_id, amount_minor, currency=None, journal_id=None
     invoice = env['account.move'].browse(int(invoice_id)).exists()
     if not invoice or invoice.move_type != 'out_invoice' or invoice.state != 'posted':
         raise HadirRefused('not_found', 'No posted customer invoice with that id.')
-    invoice.check_access('read')
+    _can_read(invoice)
     if currency and currency != invoice.currency_id.name:
         raise HadirRefused('currency_mismatch', 'The payment must be in the invoice\'s currency.')
     env.cr.execute('SELECT id FROM account_move WHERE id = %s FOR UPDATE', (invoice.id,))
@@ -132,7 +141,7 @@ class SaleOrder(models.Model):
     def hadir_invoice_and_post(self):
         """{order_id: invoice_id}: invoice what is left to invoice on confirmed orders, then post it."""
         check_caller(self.env, 'order_mark_paid', 'invoice_on_order_confirm')
-        self.check_access('read')
+        _can_read(self)
         out = {}
         for order in self:
             if order.state != 'sale' or order.invoice_status != 'to invoice':
@@ -143,6 +152,36 @@ class SaleOrder(models.Model):
             out[order.id] = invoices[:1].id
         return out
 
+    def hadir_update_address(self, vals):
+        """M1, the twin of ERPNext's hadir_erpnext.api.update_order_address (right order_address_edit): a new delivery
+        address for one confirmed order that nothing has been delivered from yet, in one transaction. vals: name,
+        street, street2, city, zip. Answers {ok: true, address_id, address_name} or {error: cancelled | not_submitted |
+        delivered}; nothing is written when it refuses."""
+        check_caller(self.env, 'order_address_edit')
+        self.ensure_one()
+        _can_read(self)
+        order = self.sudo()
+        if order.state == 'cancel':
+            return {'error': 'cancelled'}
+        if order.state not in ('sale', 'done'):
+            return {'error': 'not_submitted'}
+        pickings = order.picking_ids.filtered(lambda p: p.picking_type_code == 'outgoing')
+        if pickings.filtered(lambda p: p.state == 'done'):
+            return {'error': 'delivered'}
+        self.env.cr.execute('SELECT id FROM sale_order WHERE id = %s FOR UPDATE', (order.id,))
+        vals = vals or {}
+        customer = order.partner_id.commercial_partner_id
+        address = self.env['res.partner'].sudo().with_company(order.company_id).create({
+            'type': 'delivery', 'parent_id': customer.id,
+            'name': (vals.get('name') or order.partner_id.name or '')[:128],
+            **{key: (vals.get(key) or False) for key in ('street', 'street2', 'city', 'zip')},
+        })
+        order.write({'partner_shipping_id': address.id})
+        pickings.filtered(lambda p: p.state not in ('done', 'cancel')).write({'partner_id': address.id})
+        order.message_post(body=_('Delivery address changed by Hadir Chat.'), subtype_xmlid='mail.mt_note',
+                           author_id=self.env.user.partner_id.id)
+        return {'ok': True, 'address_id': address.id, 'address_name': address.display_name}
+
 
 class AccountMove(models.Model):
     _inherit = 'account.move'
@@ -151,7 +190,7 @@ class AccountMove(models.Model):
         """Post customer invoices / credit notes that Hadir's automation user created; nothing else."""
         check_caller(self.env, 'order_mark_paid', 'payment_record', 'invoice_on_order_confirm')
         bot = int(self.env['hadir.pairing'].sudo()._param('bot_user_id') or 0)
-        self.check_access('read')
+        _can_read(self)
         for move in self:
             if move.state != 'draft' or move.move_type not in ('out_invoice', 'out_refund') or move.create_uid.id != bot:
                 raise HadirRefused('not_postable', f'{move.display_name} is not a draft Hadir made.')
@@ -184,7 +223,7 @@ class AccountPayment(models.Model):
     def hadir_cancel(self):
         """Cancel Hadir's own payments (memo/ref HADIR-…) only; the merchant cancels any other in Odoo."""
         check_caller(self.env, 'payment_cancel_own')
-        self.check_access('read')
+        _can_read(self)
         memo = _payment_memo_field(self)
         for payment in self:
             if not (payment[memo] or '').startswith(HADIR_PREFIX):

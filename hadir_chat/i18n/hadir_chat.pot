@@ -1267,3 +1267,8 @@ msgstr ""
 #, python-format
 msgid "Bank reference: %s"
 msgstr ""
+
+#. module: hadir_chat
+#: code:addons/hadir_chat/models/hadir_money.py:0
+msgid "Delivery address changed by Hadir Chat."
+msgstr ""
