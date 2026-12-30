@@ -55,3 +55,16 @@ class LoyaltyProgram(models.Model):
         card = Card.create({'program_id': program.id, 'code': code, 'points': 1,
                             'expiration_date': fields.Date.to_date(expiration_date) if expiration_date else False})
         return {'program_id': program.id, 'card_id': card.id, 'code': card.code, 'duplicate': False}
+
+
+class LoyaltyCard(models.Model):
+    _inherit = 'loyalty.card'
+
+    def hadir_usage(self):
+        """{card_id: {code, use_count, points, program_id}} for Hadir's H7 re-read. use_count is computed from sale and
+        Point of Sale order lines, which the automation user may not read (pos.order.line), so it is read here as
+        superuser, for the automation user only; nothing else of the orders is given."""
+        check_caller(self.env)
+        return {card.id: {'code': card.code, 'use_count': card.use_count, 'points': card.points,
+                          'program_id': card.program_id.id}
+                for card in self.sudo().exists()}
