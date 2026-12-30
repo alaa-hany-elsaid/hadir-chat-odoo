@@ -12,6 +12,7 @@ server's configuration file, `hadir_chat_engine_url`), never one given as an arg
 no per-employee keys (contract v4.1): staff access is Hadir Chat's own permissions. Keys are revoked whatever Hadir answers, on
 disconnect and on uninstall.
 """
+import inspect
 import json
 import hmac
 import hashlib
@@ -188,10 +189,11 @@ class HadirPairing(models.AbstractModel):
         """A new rpc key for `user`; returns (key, expires_at, apikey_id). Odoo 18 signature."""
         expires = fields.Datetime.now() + timedelta(days=KEY_DAYS)
         Keys = self.env['res.users.apikeys'].with_user(user).sudo()
-        if int(release.major_version.split('.')[0]) >= 17:
+        # The expiry argument exists from Odoo 18 (found by the 16-20 matrix: 17 has _generate(scope, name) only);
+        # without it the key has no expiry and the module still renews it on the same schedule.
+        if len(inspect.signature(Keys._generate).parameters) >= 3:
             key = Keys._generate('rpc', f'Hadir Chat ({role})', expires)
         else:
-            # Odoo 16 keys have no expiry; the module still renews them on the same schedule.
             key = Keys._generate('rpc', f'Hadir Chat ({role})')
         apikey = self.env['res.users.apikeys'].sudo().search([('user_id', '=', user.id)], order='id desc', limit=1)
         return key, expires, apikey.id
