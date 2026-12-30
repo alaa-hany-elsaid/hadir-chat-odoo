@@ -1229,3 +1229,9 @@ msgstr "مرجع البنك: %s"
 #: code:addons/hadir_chat/models/hadir_money.py:0
 msgid "Delivery address changed by Hadir Chat."
 msgstr "غيّر حاضر شات عنوان التوصيل."
+
+#. module: hadir_chat
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "This database is not the one connected to Hadir Chat. Connect it again with a new code from Hadir Chat."
+msgstr "قاعدة البيانات هذه ليست المربوطة بحاضر شات. اربطها من جديد برمز جديد من حاضر شات."

@@ -133,6 +133,7 @@ class HadirSendMessage(models.TransientModel):
             'record_not_this_customer': _('This document is not for this conversation\'s customer.'),
                     'unavailable': _('Odoo did not answer Hadir Chat in time; try again in a minute.'),
             'system_refused': _('Odoo refused to let Hadir Chat read this document.'),
+            'system_changed': _('This database is not the one connected to Hadir Chat. Connect it again with a new code from Hadir Chat.'),
             'document_required': _('This template needs the document: tick «Attach the document (PDF)».'),
                     'unknown_user': _('Hadir Chat does not know your user yet: ask an administrator to press «Send my team again».'),
                     'not_found': _('Hadir Chat cannot find this customer or document yet; try again in a minute.'),
