@@ -134,6 +134,8 @@ class HadirSendMessage(models.TransientModel):
                     'unavailable': _('Odoo did not answer Hadir Chat in time; try again in a minute.'),
             'system_refused': _('Odoo refused to let Hadir Chat read this document.'),
             'document_required': _('This template needs the document: tick «Attach the document (PDF)».'),
+                    'unknown_user': _('Hadir Chat does not know your user yet: ask an administrator to press «Send my team again».'),
+                    'not_found': _('Hadir Chat cannot find this customer or document yet; try again in a minute.'),
                     'params_mismatch': _('The number of template values is not right.'),
                     'template_not_found': _('The template does not exist or is not approved.'),
             'not_allowed': _('Hadir Chat does not allow this for your account.'),

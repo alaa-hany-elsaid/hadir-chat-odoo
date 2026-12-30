@@ -61,6 +61,8 @@ class HadirConversations(models.TransientModel):
                 raise UserError(_('The customer has not written in the last 24 hours: use a WhatsApp template (the WhatsApp button).')) from None
             if e.status == 429:
                 raise UserError(_('Too many requests to Hadir Chat. Wait a minute and try again.')) from None
+            if e.code == 'unknown_user':
+                raise UserError(_('Hadir Chat does not know your user yet: ask an administrator to press «Send my team again».')) from None
             if e.code == 'blocked':
                 raise UserError(_('Stopped: ask a Hadir Chat administrator.')) from None
             if e.status == 403:

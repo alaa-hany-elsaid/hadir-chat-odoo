@@ -1138,3 +1138,19 @@ msgstr "✓ مربوط بحاضر شات"
 #: model_terms:ir.ui.view,arch_db:hadir_chat.res_config_settings_view_form_hadir
 msgid "Not connected: paste the code from Hadir Chat."
 msgstr "غير مربوط، الصق الرمز من حاضر شات."
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+msgid "Hadir Chat does not know your user yet: ask an administrator to press «Send my team again»."
+msgstr "لا يعرف حاضر شات مستخدمك بعد: اطلب من المدير الضغط على «أرسل فريقي مرة أخرى»."
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+#: code:addons/hadir_chat/models/hadir_pairing.py:0
+msgid "Hadir Chat cannot find this customer or document yet; try again in a minute."
+msgstr "لا يجد حاضر شات هذا العميل أو المستند بعد؛ حاول بعد دقيقة."

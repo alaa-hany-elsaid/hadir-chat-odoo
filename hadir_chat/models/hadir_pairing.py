@@ -481,6 +481,7 @@ class HadirPairing(models.AbstractModel):
         messages = {'not_customer_document': _('Only a confirmed customer document can be sent from Odoo.'),
                     'record_not_this_customer': _('This document is not for this conversation\'s customer.'),
                     'document_required': _('This template needs the document: tick «Attach the document (PDF)».'),
+                    'unknown_user': _('Hadir Chat does not know your user yet: ask an administrator to press «Send my team again».'),
                     'params_mismatch': _('The number of template values is not right.'),
                     'template_not_found': _('The template does not exist or is not approved.'),
                     'not_allowed': _('Hadir Chat does not allow this for your account.'),
