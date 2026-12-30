@@ -177,7 +177,7 @@ class TestPairAndSend(TransactionCase):
         import io
 
         def refuse(req, timeout=None):
-            raise HTTPError(req.full_url, 409, 'Conflict', {}, io.BytesIO(json.dumps({'error': {'code': 'system_changed', 'message': 'Another database.'}}).encode()))
+            raise HTTPError(req.full_url, 409, 'Conflict', {}, io.BytesIO(json.dumps({'error_code': 'system_changed'}).encode()))
 
         with patch('urllib.request.urlopen', refuse):
             self.env['hadir.pairing'].sudo()._cron_heartbeat()
