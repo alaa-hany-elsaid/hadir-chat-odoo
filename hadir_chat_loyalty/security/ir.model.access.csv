@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hadir_coupon_program,loyalty.program hadir coupon_create,loyalty.model_loyalty_program,hadir_chat.group_hadir_right_coupon_create,1,1,1,0
+access_hadir_coupon_rule,loyalty.rule hadir coupon_create,loyalty.model_loyalty_rule,hadir_chat.group_hadir_right_coupon_create,1,1,1,0
+access_hadir_coupon_reward,loyalty.reward hadir coupon_create,loyalty.model_loyalty_reward,hadir_chat.group_hadir_right_coupon_create,1,1,1,0
+access_hadir_coupon_card,loyalty.card hadir coupon_create,loyalty.model_loyalty_card,hadir_chat.group_hadir_right_coupon_create,1,1,1,0
