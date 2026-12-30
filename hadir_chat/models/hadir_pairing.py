@@ -258,7 +258,7 @@ class HadirPairing(models.AbstractModel):
         payload = {
             'code': code,
             'base_url': icp_get(self.env['ir.config_parameter'].sudo(), 'web.base.url', ''),
-            'database': self.env.cr.dbname,
+            **self._database_identity(),
             'version': release.major_version,
             'module_version': self._module_version(),
             'modules': self._installed_modules(),
@@ -508,7 +508,8 @@ class HadirPairing(models.AbstractModel):
                     'template_not_found': _('The template does not exist or is not approved.'),
                     'not_allowed': _('Hadir Chat does not allow this for your account.'),
                     'blocked': _('Stopped: ask a Hadir Chat administrator.'), 'not_open': _('This document is no longer open.'), 'payment_links_off': _('Payment links are not set up in Hadir Chat yet.'), 'no_gateway': _('Payment links are not set up in Hadir Chat yet.'), 'unavailable': _('Odoo did not answer Hadir Chat in time; try again in a minute.'), 'system_refused': _('Odoo refused to let Hadir Chat read this document.'),
-                    'not_found': _('Hadir Chat cannot find this document yet; try again in a minute.')}
+                    'not_found': _('Hadir Chat cannot find this document yet; try again in a minute.'),
+                    'system_changed': _('This database is not the one connected to Hadir Chat. Connect it again with a new code from Hadir Chat.')}
         try:
             answer = self.sudo()._client().request('POST', path, body)
         except HadirError as e:
@@ -543,16 +544,27 @@ class HadirPairing(models.AbstractModel):
         except HadirError as e:
             _logger.warning('Hadir Chat unpair answered %s; forgetting the pairing here anyway', _safe(e))
         finally:
-            # Whatever Hadir answered: every key this module made goes.
-            self._revoke_all()
-            for key in ('pairing_id', 'pairing_secret', 'events_url', 'members_pending', 'members_synced_at', 'engine_settings',
-                        'widget_identity_secret'):
-                self._set(key, False)
-            # Every cached website config (one per channel): the chat stops on the very next page.
-            self.env['ir.config_parameter'].sudo().search([('key', '=like', 'hadir_chat.website_config:%')]).unlink()
-            # Every employee link ends with the pairing.
-            self.env['res.users'].sudo().with_context(active_test=False).search(
-                [('hadir_link_state', '!=', False)]).write({'hadir_link_state': 'unmapped'})
+            self._forget_pairing()
+
+    @api.model
+    def _forget_pairing(self):
+        """This database forgets its pairing, whatever Hadir answered: every key this module made goes."""
+        self._revoke_all()
+        for key in ('pairing_id', 'pairing_secret', 'events_url', 'members_pending', 'members_synced_at', 'engine_settings',
+                    'widget_identity_secret'):
+            self._set(key, False)
+        # Every cached website config (one per channel): the chat stops on the very next page.
+        self.env['ir.config_parameter'].sudo().search([('key', '=like', 'hadir_chat.website_config:%')]).unlink()
+        # Every employee link ends with the pairing.
+        self.env['res.users'].sudo().with_context(active_test=False).search(
+            [('hadir_link_state', '!=', False)]).write({'hadir_link_state': 'unmapped'})
+
+    @api.model
+    def _database_identity(self):
+        """Which database this is (Session 2, 2026-12-30): its name, and Odoo's own database.uuid, which a duplicated
+        database gets new. Hadir refuses a heartbeat from another database than the paired one (409 system_changed)."""
+        return {'database': self.env.cr.dbname,
+                'database_uuid': icp_get(self.env['ir.config_parameter'].sudo(), 'database.uuid', '') or None}
 
     @api.model
     def _revoke_all(self):
@@ -656,7 +668,7 @@ class HadirPairing(models.AbstractModel):
                 _logger.warning('Hadir Chat could not link employees yet: %s', _safe(e))
         body = {'version': release.major_version, 'module_version': self._module_version(), 'modules': self._installed_modules(),
                 'companies': self._companies(), 'time_zone': self._time_zone(),
-                'features': self._features(), 'capabilities': list(self.CAPABILITIES)}
+                'features': self._features(), 'capabilities': list(self.CAPABILITIES), **self._database_identity()}
         if self._mcp():
             body['mcp'] = self._mcp()
         try:
@@ -675,6 +687,12 @@ class HadirPairing(models.AbstractModel):
             if answer.get('revoke_employee_keys'):
                 self._revoke_employee_keys()
         except HadirError as e:
+            if e.code == 'system_changed':
+                # Hadir is paired with another database (this one was copied or restored): this one forgets the
+                # pairing, so its settings ask an administrator to connect it again with a new code.
+                _logger.warning('Hadir Chat is paired with another database; connect this one again with a new code.')
+                self._forget_pairing()
+                return
             # Logged, not raised: the next run tries again.
             _logger.warning('Hadir Chat heartbeat failed: %s', _safe(e))
 

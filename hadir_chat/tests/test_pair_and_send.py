@@ -159,3 +159,27 @@ class TestPairAndSend(TransactionCase):
         self.assertEqual(len(sent), 1)
         self.assertEqual(sent[0]['body'], {'inbox_id': 7, 'to': '+966500000001', 'text': 'Your order is ready'})
         self.assertTrue(sent[0]['headers'].get('X-hadir-signature'), 'the message is signed')
+
+    def test_pairing_and_heartbeat_name_the_database(self):
+        _account, calls = self._pair()
+        pair_body = next(c['body'] for c in calls if c['path'].endswith('hadir/odoo/pair'))
+        self.assertEqual(pair_body['database'], self.env.cr.dbname)
+        self.assertIn('database_uuid', pair_body)
+        with self.hadir_api() as beats:
+            self.env['hadir.pairing'].sudo()._cron_heartbeat()
+        beat = next(c['body'] for c in beats if c['path'].endswith('hadir/odoo/heartbeat'))
+        self.assertEqual(beat['database'], self.env.cr.dbname)
+        self.assertEqual(beat['database_uuid'], icp_get(self.params, 'database.uuid') or None)
+
+    def test_a_heartbeat_from_another_database_forgets_the_pairing(self):
+        self._pair()
+        from urllib.error import HTTPError
+        import io
+
+        def refuse(req, timeout=None):
+            raise HTTPError(req.full_url, 409, 'Conflict', {}, io.BytesIO(json.dumps({'error': {'code': 'system_changed', 'message': 'Another database.'}}).encode()))
+
+        with patch('urllib.request.urlopen', refuse):
+            self.env['hadir.pairing'].sudo()._cron_heartbeat()
+        self.assertFalse(icp_get(self.params, 'hadir_chat.pairing_id'))
+        self.assertFalse(self.env['hadir.pairing'].sudo()._is_paired())
