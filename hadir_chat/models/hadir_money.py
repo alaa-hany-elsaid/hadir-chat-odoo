@@ -18,7 +18,9 @@ from odoo.exceptions import AccessError, UserError
 
 HADIR_PREFIX = 'HADIR-'
 PAYMENT_RIGHTS = ('order_mark_paid', 'payment_record', 'bank_payments', 'erp_write', 'payment_links')
-PAID_STATES = ('posted', 'in_process', 'paid')          # account.payment: 'posted' on 16-17, in_process/paid on 18+
+# account.payment once confirmed: 'posted' on 16-17, in_process / paid on 18-19, paid / reconciled on 20 (a payment
+# matched to its invoice is 'reconciled'; found by the E1 check, 2026-12-30).
+PAID_STATES = ('posted', 'in_process', 'paid', 'reconciled')
 
 
 class HadirRefused(UserError):
