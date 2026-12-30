@@ -171,6 +171,34 @@ class TestPairAndSend(TransactionCase):
         self.assertEqual(beat['database'], self.env.cr.dbname)
         self.assertEqual(beat['database_uuid'], icp_get(self.params, 'database.uuid') or None)
 
+    def _heartbeat_answering(self, status, code):
+        from urllib.error import HTTPError
+        import io
+
+        def refuse(req, timeout=None):
+            raise HTTPError(req.full_url, status, 'Refused', {}, io.BytesIO(json.dumps({'error_code': code}).encode()))
+
+        with patch('urllib.request.urlopen', refuse):
+            self.env['hadir.pairing'].sudo()._cron_heartbeat()
+
+    def test_a_heartbeat_hadir_no_longer_knows_forgets_the_pairing_and_says_so(self):
+        # Session 2 (2026-12-30): a 404 unknown_pairing = re-paired to another database, or removed in Hadir.
+        self._pair()
+        self._heartbeat_answering(404, 'unknown_pairing')
+        self.assertFalse(self.env['hadir.pairing'].sudo()._is_paired())
+        settings = self.env['res.config.settings'].create({})
+        self.assertFalse(settings.hadir_paired)
+        self.assertIn('connect again', settings.hadir_lost_note)
+        # Connected again: the note goes.
+        self._pair()
+        self.assertFalse(self.env['res.config.settings'].create({}).hadir_lost_note)
+
+    def test_any_other_heartbeat_404_keeps_the_pairing(self):
+        self._pair()
+        self._heartbeat_answering(404, 'not_found')
+        self.assertTrue(self.env['hadir.pairing'].sudo()._is_paired())
+        self.assertFalse(self.env['res.config.settings'].create({}).hadir_lost_note)
+
     def test_a_heartbeat_from_another_database_forgets_the_pairing(self):
         self._pair()
         from urllib.error import HTTPError
