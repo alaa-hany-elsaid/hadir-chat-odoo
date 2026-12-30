@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, models
 from odoo.exceptions import AccessError
+from .hadir_money import _can_read
 
 
 def _hadir_share_token(records):
@@ -13,7 +14,7 @@ def _hadir_share_token(records):
     pairing = records.env['hadir.pairing'].sudo()
     if records.env.uid not in pairing._technical_ids():
         raise AccessError(_('Only Hadir Chat may ask for this.'))
-    records.check_access('read')
+    _can_read(records)  # 16-17 have check_access_rights / check_access_rule only
     return {rec.id: rec._portal_ensure_token() for rec in records}
 
 
