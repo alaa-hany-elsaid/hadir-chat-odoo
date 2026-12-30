@@ -1224,3 +1224,8 @@ msgstr "✓ مربوط بحاضر شات"
 #, python-format
 msgid "Bank reference: %s"
 msgstr "مرجع البنك: %s"
+
+#. module: hadir_chat
+#: code:addons/hadir_chat/models/hadir_money.py:0
+msgid "Delivery address changed by Hadir Chat."
+msgstr "غيّر حاضر شات عنوان التوصيل."

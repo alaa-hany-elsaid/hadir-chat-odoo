@@ -114,3 +114,22 @@ class TestMoney(TransactionCase):
             company.invalidate_recordset()
             answer = self._as_bot(self.invoice).hadir_register_payment(1000, date=day.isoformat(), memo='HADIR-T-L-sale')
             self.assertFalse(answer[self.invoice.id]['duplicate'])
+
+    def test_update_address(self):
+        product = self.env['product.product'].create({'name': 'Address test product', 'type': 'consu', 'list_price': 5.0})
+        order = self.env['sale.order'].create({'partner_id': self.partner.id, 'order_line': [(0, 0, {'product_id': product.id, 'product_uom_qty': 1})]})
+        vals = {'name': 'Home', 'street': 'Street 1', 'city': 'Riyadh', 'zip': '12345'}
+        self.pairing._apply_automation_rights([])
+        with self.assertRaises(HadirRefused):
+            order.with_user(self.bot).hadir_update_address(vals)
+        self.pairing._apply_automation_rights(['order_address_edit'])
+        self.assertEqual(order.with_user(self.bot).hadir_update_address(vals), {'error': 'not_submitted'})
+        order.action_confirm()
+        answer = order.with_user(self.bot).hadir_update_address(vals)
+        self.assertTrue(answer['ok'])
+        self.assertEqual(order.partner_shipping_id.id, answer['address_id'])
+        self.assertEqual(order.partner_shipping_id.parent_id, self.partner)
+        open_pickings = order.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel'))
+        self.assertTrue(all(p.partner_id.id == answer['address_id'] for p in open_pickings))
+        order._action_cancel()
+        self.assertEqual(order.with_user(self.bot).hadir_update_address(vals), {'error': 'cancelled'})
