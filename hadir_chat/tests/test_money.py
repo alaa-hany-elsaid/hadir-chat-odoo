@@ -212,3 +212,14 @@ class TestMoney(TransactionCase):
         self.assertEqual(Tmpl.with_user(self.bot).hadir_unpublished(query='Other company test product'), [])
         self.assertNotIn(str(tmpl.id), Tmpl.with_user(self.bot).hadir_stock([tmpl.id]))
         self.assertEqual(Tmpl.with_user(self.bot).hadir_product_image(tmpl.id), {'error': 'not_found'})
+
+    def test_imported_ids_keep_the_merchants_products(self):
+        """A CSV import with ids like «oldshop.product_12» stores «oldshop» as a module name: still the merchant's product."""
+        Tmpl = self.env['product.template']
+        vals = {'name': 'Imported test product', 'sale_ok': True, 'list_price': 12.0}
+        if 'is_published' in Tmpl._fields:
+            vals['is_published'] = False
+        tmpl = Tmpl.create(vals)
+        self.env['ir.model.data'].create({'module': 'oldshop', 'name': 'product_12', 'model': 'product.template', 'res_id': tmpl.id})
+        self.assertEqual([r['id'] for r in Tmpl.with_user(self.bot).hadir_unpublished(query='Imported test product')], [tmpl.id])
+
