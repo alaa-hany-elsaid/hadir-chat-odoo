@@ -223,6 +223,11 @@ def _record_payment(env, args):
     """Register a customer payment on an invoice (v2, module freeze 2026-12-30): in the invoice's own currency, never
     more than is open, optional date / external_ref / allow_partial, a duplicate external_ref returns the same payment."""
     from ..models.hadir_money import HadirRefused, record_payment
+    # Owner, 2026-12-31: reading an invoice is not enough to mark it paid. The employee's own Odoo user needs the
+    # Invoicing / Billing rights (account.group_account_invoice, or any group that implies it).
+    if not env.user.has_group('account.group_account_invoice'):
+        raise ToolRefused('not_allowed', 'Recording a payment needs Odoo\'s Invoicing (Billing) rights on your own Odoo user. '
+                                         'Ask an administrator to give them to you in Odoo, then try again.')
     try:
         answer = record_payment(env, args['invoice_id'], args['amount_minor'], currency=args.get('currency'),
                                 currency_digits=args.get('currency_digits'),
@@ -243,6 +248,25 @@ def _create_customer(env, args):
     return {'partner_id': partner.id}
 
 
+# The reserved, not yet answered, value of a staff tool's idempotency key.
+PENDING = '__hadir_pending__'
+
+
+def _reserve(env, seen_key, uid):
+    """Reserve a staff tool's idempotency key BEFORE the tool runs (owner, 2026-12-31): two identical actions at the
+    same moment record once. None: reserved, run the tool. Otherwise the answer to give instead: the first call's
+    answer, or {"error": "in_progress"} while it is still running in this transaction. The insert waits for a
+    concurrent one with the same key; if that one committed, its answer comes back; if it rolled back (refused), this
+    one goes ahead. A refusal in this transaction rolls its reservation back with it."""
+    env.cr.execute(
+        "INSERT INTO ir_config_parameter (key, value, create_uid, create_date, write_uid, write_date) "
+        "VALUES (%s, %s, %s, now() at time zone 'UTC', %s, now() at time zone 'UTC') "
+        "ON CONFLICT (key) DO NOTHING RETURNING id", (seen_key, PENDING, uid, uid))
+    if env.cr.fetchone():
+        return None
+    env.cr.execute("SELECT value FROM ir_config_parameter WHERE key = %s", (seen_key,))
+    row = env.cr.fetchone()
+    return row[0] if row and row[0] != PENDING else json.dumps({'error': 'in_progress'})
 STAFF_TOOLS = {'odoo.hold_stock', 'odoo.confirm_delivery', 'odoo.record_payment', 'odoo.create_customer'}
 
 
@@ -361,9 +385,9 @@ class HadirController(http.Controller):
                     return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'isError': True, 'content': [
                         {'type': 'text', 'text': json.dumps({'error': 'idempotency_key_required'})}]}})
                 seen_key = 'hadir_chat.tool.' + hashlib.sha256(f"{uid}:{params.get('name')}:{args['idempotency_key'][:64]}".encode()).hexdigest()[:40]
-                done = icp_get(env['ir.config_parameter'].sudo(), seen_key)
-                if done:
-                    return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': done}]}})
+                done = _reserve(env, seen_key, uid)
+                if done is not None:
+                    return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'isError': done.startswith('{"error"'), 'content': [{'type': 'text', 'text': done}]}})
             try:
                 result = tool[0](env, args)
             except ToolRefused as e:
@@ -376,6 +400,6 @@ class HadirController(http.Controller):
             text = json.dumps(result, ensure_ascii=False, default=str)
             if seen_key:
                 # Kept with the tool's own write, so a repeated idempotency_key returns this answer and does nothing.
-                icp_set(env['ir.config_parameter'].sudo(), seen_key, text)
+                env.cr.execute("UPDATE ir_config_parameter SET value = %s, write_date = now() at time zone 'UTC' WHERE key = %s", (text, seen_key))
             return _json({'jsonrpc': '2.0', 'id': mid, 'result': {'content': [{'type': 'text', 'text': text}]}})
         return _json({'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32601, 'message': 'method not found'}})
