@@ -188,7 +188,8 @@ class TestPairAndSend(TransactionCase):
         self.assertFalse(self.env['hadir.pairing'].sudo()._is_paired())
         settings = self.env['res.config.settings'].create({})
         self.assertFalse(settings.hadir_paired)
-        self.assertIn('connect again', settings.hadir_lost_note)
+        # In the user's language: «اربط من جديد» on an Arabic database, 'connect again' in English.
+        self.assertTrue(any(w in (settings.hadir_lost_note or '') for w in ('connect again', 'اربط من جديد')), settings.hadir_lost_note)
         # Connected again: the note goes.
         self._pair()
         self.assertFalse(self.env['res.config.settings'].create({}).hadir_lost_note)
