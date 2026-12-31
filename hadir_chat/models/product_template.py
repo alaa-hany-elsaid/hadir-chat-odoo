@@ -30,16 +30,22 @@ def _company_domain(user):
 
 
 def _pos_helpers(env):
-    """POS's own tip and discount products (pos.config), never offered to a customer."""
-    if 'pos.config' not in env:
-        return []
-    configs = env['pos.config'].sudo().search([])
+    """Odoo's own products, never offered to a customer: POS's tip and discount products (pos.config), and every product
+    an Odoo module created (gift card, eWallet top-up, donation, delivery…). A merchant's products have no external id,
+    or one from an export or import."""
     ids = set()
-    for field in ('tip_product_id', 'discount_product_id'):
-        if field in configs._fields:
-            ids |= set(configs.mapped(f'{field}.product_tmpl_id').ids)
-    return list(ids)
-
+    if 'pos.config' in env:
+        configs = env['pos.config'].sudo().search([])
+        for field in ('tip_product_id', 'discount_product_id'):
+            if field in configs._fields:
+                ids |= set(configs.mapped(f'{field}.product_tmpl_id').ids)
+    data = env['ir.model.data'].sudo().search([('model', 'in', ('product.template', 'product.product')),
+                                               ('module', 'not in', ('__export__', '__import__'))])
+    templates = {d.res_id for d in data if d.model == 'product.template'}
+    variants = [d.res_id for d in data if d.model == 'product.product']
+    if variants:
+        templates |= set(env['product.product'].sudo().with_context(active_test=False).browse(variants).exists().mapped('product_tmpl_id').ids)
+    return list(ids | templates)
 
 class ProductTemplate(models.Model):
     _inherit = 'product.template'
