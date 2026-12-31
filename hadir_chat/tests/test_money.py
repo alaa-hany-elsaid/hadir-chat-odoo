@@ -31,23 +31,23 @@ class TestMoney(TransactionCase):
     def test_refused_without_the_right_and_for_other_users(self):
         self.pairing._apply_automation_rights([])
         with self.assertRaises(HadirRefused) as caught:
-            self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-1')
+            self._as_bot(self.invoice).hadir_register_payment(1000, currency_digits=2, memo='HADIR-T-1')
         self.assertEqual(caught.exception.code, 'right_missing')
         self.pairing._apply_automation_rights(['payment_record'])
         with self.assertRaises(AccessError):
-            self.invoice.with_user(self.env.ref('base.user_admin')).hadir_register_payment(1000, memo='HADIR-T-1')
+            self.invoice.with_user(self.env.ref('base.user_admin')).hadir_register_payment(1000, currency_digits=2, memo='HADIR-T-1')
 
     def test_memo_amount_and_duplicate(self):
         self.pairing._apply_automation_rights(['payment_record'])
         invoice = self._as_bot(self.invoice)
         with self.assertRaises(HadirRefused) as caught:
-            invoice.hadir_register_payment(1000, memo='BANK-1')
+            invoice.hadir_register_payment(1000, currency_digits=2, memo='BANK-1')
         self.assertEqual(caught.exception.code, 'memo_not_hadir')
         with self.assertRaises(HadirRefused) as caught:
-            invoice.hadir_register_payment(10 ** 9, memo='HADIR-T-2')
+            invoice.hadir_register_payment(10 ** 9, currency_digits=2, memo='HADIR-T-2')
         self.assertEqual(caught.exception.code, 'invalid_amount')
-        first = invoice.hadir_register_payment(4000, memo='HADIR-T-3')[self.invoice.id]
-        again = invoice.hadir_register_payment(4000, memo='HADIR-T-3')[self.invoice.id]
+        first = invoice.hadir_register_payment(4000, currency_digits=2, memo='HADIR-T-3')[self.invoice.id]
+        again = invoice.hadir_register_payment(4000, currency_digits=2, memo='HADIR-T-3')[self.invoice.id]
         self.assertFalse(first['duplicate'])
         self.assertTrue(again['duplicate'])
         self.assertEqual(again['payment_id'], first['payment_id'], 'a retried transfer books nothing new')
@@ -55,7 +55,7 @@ class TestMoney(TransactionCase):
 
     def test_cancel_only_own_payments(self):
         self.pairing._apply_automation_rights(['payment_record', 'payment_cancel_own'])
-        answer = self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-4')[self.invoice.id]
+        answer = self._as_bot(self.invoice).hadir_register_payment(1000, currency_digits=2, memo='HADIR-T-4')[self.invoice.id]
         own = self.env['account.payment'].browse(answer['payment_id'])
         self.assertEqual(self._as_bot(own).hadir_cancel(), {own.id: 'cancelled'})
         self.assertEqual(self.invoice.amount_residual, 100.0)
@@ -76,21 +76,21 @@ class TestMoney(TransactionCase):
         self.pairing._apply_automation_rights(['bank_payments'])
         invoice = self._as_bot(self.invoice)
         with self.assertRaises(HadirRefused) as caught:
-            invoice.hadir_register_payment(3000, memo='HADIR-BANK-T-5', allow_partial=False)
+            invoice.hadir_register_payment(3000, currency_digits=2, memo='HADIR-BANK-T-5', allow_partial=False)
         self.assertEqual(caught.exception.code, 'invalid_amount')
-        answer = invoice.hadir_register_payment(10000, memo='HADIR-BANK-T-6', allow_partial=False, bank_reference='FT123')[self.invoice.id]
+        answer = invoice.hadir_register_payment(10000, currency_digits=2, memo='HADIR-BANK-T-6', allow_partial=False, bank_reference='FT123')[self.invoice.id]
         self.assertEqual(answer['outstanding_minor'], 0)
         payment = self.env['account.payment'].browse(answer['payment_id'])
         self.assertTrue(any('FT123' in (m.body or '') for m in payment.message_ids))
 
     def test_cancelled_before(self):
         self.pairing._apply_automation_rights(['payment_record'])
-        answer = self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-7')[self.invoice.id]
+        answer = self._as_bot(self.invoice).hadir_register_payment(1000, currency_digits=2, memo='HADIR-T-7')[self.invoice.id]
         payment = self.env['account.payment'].browse(answer['payment_id'])
         payment.action_draft()
         payment.action_cancel()
         with self.assertRaises(HadirRefused) as caught:
-            self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-7')
+            self._as_bot(self.invoice).hadir_register_payment(1000, currency_digits=2, memo='HADIR-T-7')
         self.assertEqual(caught.exception.code, 'cancelled_before')
         self.assertEqual(self.env['account.payment'].search_count([('memo' if 'memo' in payment._fields else 'ref', '=', 'HADIR-T-7')]), 1)
 
@@ -105,14 +105,14 @@ class TestMoney(TransactionCase):
             self.env.cr.execute(f'UPDATE res_company SET {name} = %s WHERE id = %s', (day, company.id))
             company.invalidate_recordset()
             with self.assertRaises(HadirRefused) as caught:
-                self._as_bot(self.invoice).hadir_register_payment(1000, date=day.isoformat(), memo=f'HADIR-T-L-{name}')
+                self._as_bot(self.invoice).hadir_register_payment(1000, currency_digits=2, date=day.isoformat(), memo=f'HADIR-T-L-{name}')
             self.assertEqual(caught.exception.code, 'period_closed')
             self.env.cr.execute(f'UPDATE res_company SET {name} = NULL WHERE id = %s', (company.id,))
             company.invalidate_recordset()
         if 'sale_lock_date' in company._fields:
             self.env.cr.execute('UPDATE res_company SET sale_lock_date = %s WHERE id = %s', (day, company.id))
             company.invalidate_recordset()
-            answer = self._as_bot(self.invoice).hadir_register_payment(1000, date=day.isoformat(), memo='HADIR-T-L-sale')
+            answer = self._as_bot(self.invoice).hadir_register_payment(1000, currency_digits=2, date=day.isoformat(), memo='HADIR-T-L-sale')
             self.assertFalse(answer[self.invoice.id]['duplicate'])
 
     def test_update_address(self):
@@ -133,3 +133,37 @@ class TestMoney(TransactionCase):
         self.assertTrue(all(p.partner_id.id == answer['address_id'] for p in open_pickings))
         order._action_cancel()
         self.assertEqual(order.with_user(self.bot).hadir_update_address(vals), {'error': 'cancelled'})
+
+    def test_the_decimals_come_from_hadir_and_are_required(self):
+        """Owner, 2026-12-31: amount = amount_minor / 10**currency_digits, never this database's own decimals; without
+        currency_digits the payment is refused before anything is read."""
+        self.pairing._apply_automation_rights(['payment_record'])
+        with self.assertRaises(HadirRefused) as e:
+            self._as_bot(self.invoice).hadir_register_payment(1000, memo='HADIR-T-D-1')
+        self.assertEqual(e.exception.code, 'currency_digits_required')
+        # 1000 with 3 decimals is 1.000, not 10.00: the answer says which decimals it used.
+        answer = self._as_bot(self.invoice).hadir_register_payment(1000, currency_digits=3, memo='HADIR-T-D-2')[self.invoice.id]
+        payment = self.env['account.payment'].browse(answer['payment_id'])
+        self.assertAlmostEqual(payment.amount, 1.0)
+        self.assertEqual(answer['currency_digits'], 3)
+        self.assertEqual(answer['amount_minor'], 1000)
+
+    def test_a_product_image_for_hadir_only(self):
+        import base64
+        tmpl = self.env['product.template'].create({'name': 'Test image product', 'sale_ok': True, 'image_1920': False})
+        self.assertEqual(self.env['product.template'].with_user(self.bot).hadir_product_image(tmpl.id), {'error': 'no_image'})
+        tmpl.sale_ok = False
+        self.assertEqual(self.env['product.template'].with_user(self.bot).hadir_product_image(tmpl.id), {'error': 'not_for_sale'})
+        self.assertEqual(self.env['product.template'].with_user(self.bot).hadir_product_image(10 ** 9), {'error': 'not_found'})
+        with self.assertRaises(AccessError):
+            self.env['product.template'].with_user(self.env.ref('base.user_admin')).hadir_product_image(tmpl.id)
+        import io
+
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new('RGB', (800, 800), (120, 40, 160)).save(buf, format='PNG')
+        tmpl.write({'sale_ok': True, 'image_1920': base64.b64encode(buf.getvalue())})
+        answer = self.env['product.template'].with_user(self.bot).hadir_product_image(tmpl.id, size=512)
+        self.assertIn(answer['mimetype'], ('image/png', 'image/jpeg', 'image/webp'))
+        self.assertTrue(answer['data'] and answer['write_date'])
+        self.assertEqual(set(answer), {'mimetype', 'data', 'write_date'})
