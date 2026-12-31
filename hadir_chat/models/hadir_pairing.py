@@ -308,7 +308,34 @@ class HadirPairing(models.AbstractModel):
             self._set('sync_contacts', 'True')
         self._set('import_cursor', '0')
         self._commit_for_hadir()
+        # Owner, 2026-12-31: the merchant's first payment never waits for the first heartbeat. The rights come as the
+        # last step of pairing (in the answer when Hadir sends them, else one heartbeat now); a failure here is logged
+        # and the heartbeat cron brings them a few minutes later.
+        try:
+            if 'rights' in answer:
+                self._apply_automation_rights(answer.get('rights') or [])
+            else:
+                self._cron_heartbeat(members=False)
+            self._set('rights_refreshed_at', str(int(fields.Datetime.now().timestamp())))
+            self._commit_for_hadir()
+        except Exception as e:  # noqa: BLE001 -- logged; the cron retries
+            _logger.warning('Hadir Chat paired; the rights come with the next heartbeat: %s', _safe(e))
         return answer.get('account') or {}
+
+    @api.model
+    def _refresh_rights_once(self):
+        """On a call refused for a right Hadir has not listed yet: one heartbeat to fetch the rights, at most once a
+        minute, so a merchant's first payment after pairing is not refused. True when it asked Hadir."""
+        now = int(fields.Datetime.now().timestamp())
+        if now - int(self._param('rights_refreshed_at') or 0) < 60:
+            return False
+        self._set('rights_refreshed_at', str(now))
+        try:
+            self._cron_heartbeat(members=False)
+        except Exception as e:  # noqa: BLE001 -- logged; the refusal stands
+            _logger.warning('Hadir Chat could not refresh its rights: %s', _safe(e))
+            return False
+        return True
 
     @api.model
     def _sync_contacts_on(self):
@@ -666,7 +693,8 @@ class HadirPairing(models.AbstractModel):
 
     # ---------------------------------------------------------------- heartbeat (cron, 15 min)
     @api.model
-    def _cron_heartbeat(self):
+    def _cron_heartbeat(self, members=True):
+        """members=False: the rights-only call at the end of pairing and on a refused right; employees stay with the cron."""
         # Staff-tool answers are kept 24 hours for their idempotency_key, then forgotten.
         self.env['ir.config_parameter'].sudo().search([
             ('key', '=like', 'hadir_chat.tool.%'), ('create_date', '<', fields.Datetime.now() - timedelta(days=1))]).unlink()
@@ -674,7 +702,7 @@ class HadirPairing(models.AbstractModel):
         if not self._is_paired():
             return
         self._technical_companies()
-        if self._param('members_pending'):
+        if members and self._param('members_pending'):
             try:
                 self._push_members(first=True)
                 self._set('members_pending', False)
@@ -693,9 +721,9 @@ class HadirPairing(models.AbstractModel):
             self._apply_widget_recommended(answer.get('settings'))
             if 'rights' in answer and ','.join(sorted(set(answer.get('rights') or []))) != (self._param('rights') or ''):
                 self._apply_automation_rights(answer.get('rights') or [])
-            if answer.get('members_changed'):
+            if members and answer.get('members_changed'):
                 self._read_member_states()
-            if answer.get('sync_members'):
+            if members and answer.get('sync_members'):
                 self._push_members(first=True)
             self._rotate_company_keys()
             if answer.get('revoke_employee_keys'):
