@@ -48,3 +48,22 @@ class ProductTemplate(models.Model):
             return {'error': 'no_image'}
         return {'mimetype': _mimetype(data), 'data': base64.b64encode(data).decode(),
                 'write_date': product.write_date.isoformat() if product.write_date else None}
+
+    @api.model
+    def hadir_stock(self, product_ids):
+        """{template id: quantity on hand} for active products for sale that Odoo counts in stock, None for one it does not
+        count (a service, a consumable). Hadir's AI or automation user only. Read with Odoo's own computation as the
+        superuser: qty_available needs stock moves, which the read-only user is never given (final round 2026-12-31:
+        every product read with qty_available was refused). Only the number: never a cost, a location or a move."""
+        user = self.env.user
+        if not (user.has_group('hadir_chat.group_hadir_ai_read') or user.has_group('hadir_chat.group_hadir_automation')):
+            raise AccessError(_('Only Hadir Chat may ask for this.'))
+        ids = [int(i) for i in (product_ids or [])][:200]
+        products = self.sudo().with_context(active_test=False).browse(ids).exists().filtered(lambda p: p.active and p.sale_ok)
+        counted_field = 'is_storable' if 'is_storable' in products._fields else 'detailed_type' if 'detailed_type' in products._fields else 'type'
+        out = {}
+        for product in products:
+            value = product[counted_field]
+            counted = value is True or value == 'product'
+            out[str(product.id)] = float(product.qty_available) if counted and 'qty_available' in product._fields else None
+        return out
