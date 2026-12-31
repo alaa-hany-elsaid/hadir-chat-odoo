@@ -1,4 +1,6 @@
-# WhatsApp Inbox Connector (Hadir Chat for Odoo)
+# Hadir Chat – Omnichannel Inbox & AI Sales for Odoo
+
+> حاضر شات: كل قنواتك في صندوق واحد، من واتساب وإنستغرام وماسنجر وتليجرام لمحادثة الموقع، ومعاها حاضر AI بيرد ويبيع ويحصّل من داخل Odoo
 
 A free Odoo module (LGPL-3) that connects Odoo to [Hadir Chat](https://hadir.chat): your customers' WhatsApp, Instagram, Messenger and live-chat conversations in one inbox, with their Odoo orders, invoices and contacts beside each conversation.
 
