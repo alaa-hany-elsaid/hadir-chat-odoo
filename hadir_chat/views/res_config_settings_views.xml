@@ -14,7 +14,7 @@
                             <div invisible="not hadir_lost_note" class="text-warning fw-bold"><field name="hadir_lost_note" readonly="1" nolabel="1"/></div>
                             <div invisible="hadir_paired" class="text-muted">Not connected: paste the code from Hadir Chat.</div>
                             <field name="hadir_pairing_code" invisible="hadir_paired" placeholder="HOP-XXXXXXXX"/>
-                            <button name="action_hadir_pair" type="object" string="Connect" class="btn-primary" invisible="hadir_paired"/>
+                            <button name="action_hadir_pair" noSaveDialog="true" type="object" string="Connect" class="btn-primary" invisible="hadir_paired"/>
                             <button name="action_hadir_unpair" type="object" string="Disconnect" class="btn btn-outline-danger btn-sm mt-2" invisible="not hadir_paired"
                                     confirm="Disconnect Odoo from Hadir Chat? Customer notifications and the chat on your website stop until you connect again."/>
                         </setting>
@@ -60,7 +60,7 @@
                                 <label for="hadir_default_inbox_id" string="WhatsApp channel number" class="col-lg-4 o_light_label"/>
                                 <field name="hadir_default_inbox_id" class="col-lg-8 o_hadir_ltr"/>
                             </div>
-                            <button name="action_hadir_test_connection" type="object" string="Check the connection" class="btn-link"/>
+                            <button name="action_hadir_test_connection" noSaveDialog="true" type="object" string="Check the connection" class="btn-link"/>
                         </setting>
                         <div class="alert alert-warning" role="alert">
                             Anyone who manages this Odoo server can read and answer your Hadir Chat conversations through it.
