@@ -211,3 +211,22 @@ class TestPairAndSend(TransactionCase):
             self.env['hadir.pairing'].sudo()._cron_heartbeat()
         self.assertFalse(icp_get(self.params, 'hadir_chat.pairing_id'))
         self.assertFalse(self.env['hadir.pairing'].sudo()._is_paired())
+
+
+@tagged('post_install', '-at_install')
+class TestCleanReinstall(TransactionCase):
+    """Found on Odoo 20 (Session 4, a reinstall on camera): the settings page asked for the cached website config twice at
+    once and the second insert aborted the request; after an uninstall the old pairing came back with a reinstall."""
+
+    def test_a_cached_answer_stored_twice_never_fails(self):
+        pairing = self.env['hadir.pairing'].sudo()
+        pairing._set_cached('website_config:', '{"ttl": 300}')
+        pairing._set_cached('website_config:', '{"ttl": 300}')
+        self.assertEqual(pairing._param('website_config:'), '{"ttl": 300}')
+
+    def test_uninstall_leaves_no_parameter_behind(self):
+        from ..hooks import uninstall_hook
+        params = self.env['ir.config_parameter'].sudo()
+        icp_set(params, 'hadir_chat.pairing_id', 'p-test')
+        uninstall_hook(self.env)
+        self.assertFalse(params.search([('key', '=like', 'hadir_chat.%')]))
