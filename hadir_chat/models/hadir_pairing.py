@@ -21,6 +21,8 @@ import threading
 from datetime import timedelta
 from urllib.parse import quote
 
+import psycopg2
+
 from odoo import _, api, fields, models, release
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import config
@@ -399,11 +401,22 @@ class HadirPairing(models.AbstractModel):
         data = self._client().get_signed_answer(path)
         widget = data.get('widget') or {}
         if inbox_id and widget.get('identity_secret'):
-            self._set('widget_identity_secret', widget['identity_secret'])
+            self._set_cached('widget_identity_secret', widget['identity_secret'])
         widget.pop('identity_secret', None)
         data['_at'] = fields.Datetime.now().timestamp()
-        self._set(key, json.dumps(data))
+        self._set_cached(key, json.dumps(data))
         return data
+
+    @api.model
+    def _set_cached(self, key, value):
+        """A cached answer, stored once: two requests that fetch it at the same moment (the settings page asks twice)
+        both insert the same new system parameter, and the second hit its unique key and aborted the whole request
+        («Oops! Something went wrong» right after pairing, found on Odoo 20). The one that lost keeps the other's copy."""
+        try:
+            with self.env.cr.savepoint():
+                self._set(key, value)
+        except psycopg2.IntegrityError:
+            _logger.info('Hadir Chat: %s was stored by another request at the same moment; kept that copy.', key)
 
     @api.model
     def _widget_page_data(self, path, lang, user, partner=None, product=None):
