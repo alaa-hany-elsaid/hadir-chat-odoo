@@ -81,19 +81,34 @@ def _default_journal(invoice, journal_id):
     return journal
 
 
-def _answer(invoice, payment, duplicate):
-    digits = invoice.currency_id.decimal_places
+def digits_of(currency_digits):
+    """The decimals Hadir used to make amount_minor (owner, 2026-12-31: amounts carry their decimals). Required: without
+    it the payment is refused before anything is read, so an amount is never read with this database's own decimals
+    (Odoo may keep IQD at 0 or 3, Hadir keeps it at 2)."""
+    if currency_digits in (None, ''):
+        raise HadirRefused('currency_digits_required', 'The payment must say how many decimals its amount has (currency_digits).')
+    try:
+        digits = int(currency_digits)
+    except (TypeError, ValueError):
+        raise HadirRefused('currency_digits_required', 'currency_digits must be a whole number.') from None
+    if not 0 <= digits <= 6:
+        raise HadirRefused('currency_digits_required', 'currency_digits must be between 0 and 6.')
+    return digits
+
+
+def _answer(invoice, payment, duplicate, digits):
     return {'payment_id': payment.id, 'payment_name': payment.name, 'invoice': invoice.name, 'invoice_id': invoice.id,
-            'amount_minor': round(payment.amount * 10 ** digits), 'currency': invoice.currency_id.name,
+            'amount_minor': round(payment.amount * 10 ** digits), 'currency': invoice.currency_id.name, 'currency_digits': digits,
             'outstanding_minor': round(invoice.amount_residual * 10 ** digits), 'payment_state': invoice.payment_state,
             'duplicate': duplicate}
 
 
 def record_payment(env, invoice_id, amount_minor, currency=None, journal_id=None, payment_date=None, external_ref=None,
-                   allow_partial=True, reference=None):
+                   allow_partial=True, reference=None, currency_digits=None):
     """One payment on one posted customer invoice, never more than is open. With `external_ref` (Hadir's own id for a
     transfer, HADIR-…): the same ref already on a payment of this invoice's company returns that payment (duplicate: true)
     and creates nothing; the invoice row is locked meanwhile so two retries cannot both book."""
+    digits = digits_of(currency_digits)
     invoice = env['account.move'].browse(int(invoice_id)).exists()
     if not invoice or invoice.move_type != 'out_invoice' or invoice.state != 'posted':
         raise HadirRefused('not_found', 'No posted customer invoice with that id.')
@@ -110,11 +125,10 @@ def record_payment(env, invoice_id, amount_minor, currency=None, journal_id=None
         found = Payment.search([(memo, '=', external_ref), ('company_id', '=', invoice.company_id.id)], order='id desc')
         live = found.filtered(lambda pay: pay.state in PAID_STATES)
         if live:
-            return _answer(invoice, live[:1], True)
+            return _answer(invoice, live[:1], True, digits)
         if found:
             # The merchant cancelled (or reset) our payment on purpose: never booked again under the same reference.
             raise HadirRefused('cancelled_before', 'The payment with this reference was cancelled in Odoo.')
-    digits = invoice.currency_id.decimal_places
     amount = int(amount_minor) / 10 ** digits
     half = 10 ** -digits / 2
     if amount <= 0 or amount > invoice.amount_residual + half:
@@ -132,7 +146,7 @@ def record_payment(env, invoice_id, amount_minor, currency=None, journal_id=None
     payment = Payment.browse(result.get('res_id')) if isinstance(result, dict) and result.get('res_id') else \
         Payment.search([(memo, '=', vals['communication']), ('company_id', '=', invoice.company_id.id)], order='id desc', limit=1)
     invoice.invalidate_recordset(['amount_residual', 'payment_state'])
-    return _answer(invoice, payment, False)
+    return _answer(invoice, payment, False, digits)
 
 
 class SaleOrder(models.Model):
@@ -197,8 +211,8 @@ class AccountMove(models.Model):
         self.sudo().action_post()
         return {m.id: m.state for m in self}
 
-    def hadir_register_payment(self, amount_minor, journal_id=None, date=None, memo=None, allow_partial=True,
-                               bank_reference=None):
+    def hadir_register_payment(self, amount_minor, currency_digits=None, journal_id=None, date=None, memo=None,
+                               allow_partial=True, bank_reference=None):
         """{invoice_id: answer}: one payment on each posted customer invoice; `memo` must start HADIR-. allow_partial
         False: refused unless it closes the invoice, checked under the invoice's lock. bank_reference (the bank's own
         reference of a transfer) is kept as a note on the payment; the memo stays Hadir's."""
@@ -207,7 +221,8 @@ class AccountMove(models.Model):
             raise HadirRefused('memo_not_hadir', 'The memo must start with HADIR-.')
         out = {}
         for i, move in enumerate(self):
-            answer = record_payment(self.env, move.id, amount_minor, journal_id=journal_id, payment_date=date,
+            answer = record_payment(self.env, move.id, amount_minor, currency_digits=currency_digits, journal_id=journal_id,
+                                    payment_date=date,
                                     external_ref=memo if len(self) == 1 else f'{memo}-{i + 1}', allow_partial=allow_partial)
             if bank_reference and not answer.get('duplicate'):
                 payment = self.env['account.payment'].sudo().browse(answer['payment_id'])
