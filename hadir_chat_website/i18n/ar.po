@@ -38,5 +38,5 @@ msgstr "الموقع"
 
 #. module: hadir_chat_website
 #: model:ir.module.module,shortdesc:base.module_hadir_chat_website
-msgid "WhatsApp Inbox Connector: Website live chat"
-msgstr "موصل صندوق واتساب: المحادثة المباشرة في الموقع"
+msgid "Hadir Chat: Website live chat"
+msgstr "حاضر شات: محادثة الموقع"

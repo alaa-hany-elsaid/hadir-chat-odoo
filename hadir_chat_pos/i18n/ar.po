@@ -38,5 +38,5 @@ msgstr "جلسة نقطة البيع"
 
 #. module: hadir_chat_pos
 #: model:ir.module.module,shortdesc:base.module_hadir_chat_pos
-msgid "WhatsApp Inbox Connector: Point of Sale"
-msgstr "موصل صندوق واتساب: نقطة البيع"
+msgid "Hadir Chat: Point of Sale"
+msgstr "حاضر شات: نقاط البيع"

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 {
-    'name': 'WhatsApp Inbox Connector: Point of Sale',
+    'name': 'Hadir Chat: Point of Sale',
     'summary': 'Installed by itself with Point of Sale: tells Hadir Chat about till sales, payments and refunds.',
     'version': '20.0.0.3.0',
     'category': 'Hidden',
