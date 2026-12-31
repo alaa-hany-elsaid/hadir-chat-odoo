@@ -172,3 +172,16 @@ class TestMoney(TransactionCase):
         self.assertIn(answer['mimetype'], ('image/png', 'image/jpeg', 'image/webp'))
         self.assertTrue(answer['data'] and answer['write_date'])
         self.assertEqual(set(answer), {'mimetype', 'data', 'write_date'})
+
+    def test_stock_for_hadir_without_stock_moves(self):
+        """qty_available needs stock moves, which the read-only user never gets: hadir_stock reads it for Hadir."""
+        Tmpl = self.env['product.template']
+        field = 'is_storable' if 'is_storable' in Tmpl._fields else 'detailed_type' if 'detailed_type' in Tmpl._fields else 'type'
+        counted = Tmpl.create({'name': 'Counted test product', 'sale_ok': True, field: True if field == 'is_storable' else 'product'})
+        service = Tmpl.create({'name': 'Service test product', 'sale_ok': True, 'type': 'service'})
+        answer = Tmpl.with_user(self.bot).hadir_stock([counted.id, service.id, 10 ** 9])
+        self.assertEqual(answer[str(counted.id)], 0.0)
+        self.assertIsNone(answer[str(service.id)])
+        self.assertNotIn(str(10 ** 9), answer)
+        with self.assertRaises(AccessError):
+            Tmpl.with_user(self.env.ref('base.user_admin')).hadir_stock([counted.id])
