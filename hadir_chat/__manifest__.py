@@ -28,6 +28,7 @@
     'assets': {'web.assets_backend': ['hadir_chat/static/src/scss/hadir_chat.scss']},
     'uninstall_hook': 'uninstall_hook',
     'images': ['static/description/main_screenshot.png'],
-    'application': False,
+    # Listed under Odoo's default «Apps» filter: merchants are told to install it from the Apps list.
+    'application': True,
     'installable': True,
 }
