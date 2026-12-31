@@ -199,3 +199,16 @@ class TestMoney(TransactionCase):
         with self.assertRaises(AccessError):
             Tmpl.with_user(self.env.ref('base.user_admin')).hadir_unpublished()
 
+
+    def test_another_companys_products_are_never_offered(self):
+        """The superuser reads stay within the companies the technical user belongs to (Session 4, 2026-12-31)."""
+        other = self.env['res.company'].create({'name': 'Other test company (made up)'})
+        Tmpl = self.env['product.template']
+        vals = {'name': 'Other company test product', 'sale_ok': True, 'list_price': 9.0, 'company_id': other.id}
+        if 'is_published' in Tmpl._fields:
+            vals['is_published'] = False
+        tmpl = Tmpl.create(vals)
+        self.assertNotIn(other, self.bot.company_ids)
+        self.assertEqual(Tmpl.with_user(self.bot).hadir_unpublished(query='Other company test product'), [])
+        self.assertNotIn(str(tmpl.id), Tmpl.with_user(self.bot).hadir_stock([tmpl.id]))
+        self.assertEqual(Tmpl.with_user(self.bot).hadir_product_image(tmpl.id), {'error': 'not_found'})

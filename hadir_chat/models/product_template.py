@@ -23,6 +23,24 @@ def _mimetype(data):
     return 'application/octet-stream'
 
 
+def _company_domain(user):
+    """Products of no company or of one the technical user belongs to (the companies this pairing connects): the
+    superuser reads below would otherwise skip Odoo's multi-company rules (Session 4, 2026-12-31)."""
+    return ['|', ('company_id', '=', False), ('company_id', 'in', user.company_ids.ids)]
+
+
+def _pos_helpers(env):
+    """POS's own tip and discount products (pos.config), never offered to a customer."""
+    if 'pos.config' not in env:
+        return []
+    configs = env['pos.config'].sudo().search([])
+    ids = set()
+    for field in ('tip_product_id', 'discount_product_id'):
+        if field in configs._fields:
+            ids |= set(configs.mapped(f'{field}.product_tmpl_id').ids)
+    return list(ids)
+
+
 class ProductTemplate(models.Model):
     _inherit = 'product.template'
 
@@ -35,7 +53,7 @@ class ProductTemplate(models.Model):
             raise AccessError(_('Only Hadir Chat may ask for this.'))
         size = max((s for s in SIZES if s <= int(size or 512)), default=128)
         product = self.with_context(active_test=False).browse(int(product_id)).exists()
-        if not product:
+        if not product or not product.sudo().filtered_domain(_company_domain(user)):
             return {'error': 'not_found'}
         if not product.active or not product.sale_ok:
             return {'error': 'not_for_sale'}
@@ -60,6 +78,7 @@ class ProductTemplate(models.Model):
             raise AccessError(_('Only Hadir Chat may ask for this.'))
         ids = [int(i) for i in (product_ids or [])][:200]
         products = self.sudo().with_context(active_test=False).browse(ids).exists().filtered(lambda p: p.active and p.sale_ok)
+        products = products.filtered_domain(_company_domain(user))
         counted_field = 'is_storable' if 'is_storable' in products._fields else 'detailed_type' if 'detailed_type' in products._fields else 'type'
         out = {}
         for product in products:
@@ -78,7 +97,10 @@ class ProductTemplate(models.Model):
         user = self.env.user
         if not (user.has_group('hadir_chat.group_hadir_ai_read') or user.has_group('hadir_chat.group_hadir_automation')):
             raise AccessError(_('Only Hadir Chat may ask for this.'))
-        domain = [('sale_ok', '=', True), ('active', '=', True)]
+        domain = [('sale_ok', '=', True), ('active', '=', True)] + _company_domain(user)
+        helpers = _pos_helpers(self.env)
+        if helpers:
+            domain.append(('id', 'not in', helpers))
         if 'is_published' in self._fields:
             domain.append(('is_published', '=', False))
         if ids:
