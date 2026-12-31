@@ -43,5 +43,5 @@ msgstr "عميل محتمل"
 
 #. module: hadir_chat_crm
 #: model:ir.module.module,shortdesc:base.module_hadir_chat_crm
-msgid "WhatsApp Inbox Connector: CRM"
-msgstr "موصل صندوق واتساب: إدارة العملاء المحتملين"
+msgid "Hadir Chat: CRM"
+msgstr "حاضر شات: CRM"

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 {
-    'name': 'WhatsApp Inbox Connector: CRM',
+    'name': 'Hadir Chat: CRM',
     'summary': 'Installed by itself with CRM: tells Hadir Chat about new leads and stage changes.',
     'version': '19.0.0.3.0',
     'category': 'Hidden',

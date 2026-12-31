@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 {
-    'name': 'WhatsApp Inbox Connector: Website live chat',
+    'name': 'Hadir Chat: Website live chat',
     'summary': 'Installed by itself with Website: Hadir Chat live chat and sales popup on your Odoo website, when you turn them on.',
     'version': '19.0.0.3.0',
     'category': 'Hidden',
