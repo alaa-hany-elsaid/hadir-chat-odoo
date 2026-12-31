@@ -25,6 +25,12 @@ class TestMoney(TransactionCase):
         if not cls.env['account.journal'].search([('type', '=', 'bank'), ('company_id', '=', cls.invoice.company_id.id)], limit=1):
             cls.env['account.journal'].create({'name': 'Test bank', 'type': 'bank', 'code': 'TBNK', 'company_id': cls.invoice.company_id.id})
 
+    def setUp(self):
+        super().setUp()
+        # Never a call to Hadir from a test: the refresh-once of the rights is off unless a test turns it on.
+        self._real_refresh = type(self.env['hadir.pairing'])._refresh_rights_once
+        self.patch(type(self.env['hadir.pairing']), '_refresh_rights_once', lambda self: False)
+
     def _as_bot(self, record):
         return record.with_user(self.bot)
 
@@ -250,3 +256,19 @@ class TestMoney(TransactionCase):
         self.assertEqual(m._reserve(self.env, key, self.env.uid), '{"error": "in_progress"}')
         self.env.cr.execute("UPDATE ir_config_parameter SET value = %s WHERE key = %s", ('{"payment_id": 1}', key))
         self.assertEqual(m._reserve(self.env, key, self.env.uid), '{"payment_id": 1}')
+
+    def test_a_right_not_listed_yet_is_fetched_once(self):
+        """Right after pairing: the first refused call fetches the rights once and goes through (owner, 2026-12-31)."""
+        Pairing = type(self.env['hadir.pairing'])
+        self.pairing._apply_automation_rights([])
+        self.pairing._set('rights_refreshed_at', '0')
+        calls = []
+
+        def heartbeat(this, members=True):
+            calls.append(members)
+            this._apply_automation_rights(['payment_record'])
+        self.patch(Pairing, '_cron_heartbeat', heartbeat)
+        self.patch(Pairing, '_refresh_rights_once', self._real_refresh)
+        answer = self._as_bot(self.invoice).hadir_register_payment(1000, currency_digits=2, memo='HADIR-T-R-1')[self.invoice.id]
+        self.assertFalse(answer['duplicate'])
+        self.assertEqual(calls, [False])
