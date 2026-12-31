@@ -4,6 +4,8 @@ import logging
 from .params import icp_get
 
 _logger = logging.getLogger(__name__)
+# The parameters that record the module's own users; kept on uninstall.
+OWN_USERS = ['hadir_chat.ai_user_id', 'hadir_chat.bot_user_id']
 
 
 def uninstall_hook(env_or_cr, registry=None):
@@ -21,5 +23,7 @@ def uninstall_hook(env_or_cr, registry=None):
     env['res.users'].sudo().with_context(active_test=False).browse([i for i in ids if i]).exists().write({'active': False})
     # Every system parameter the module kept (pairing, secrets, rights, caches): a reinstall starts unpaired and clean,
     # never with the old pairing that Hadir no longer knows (found on Odoo 20: «No longer connected» after a reinstall).
-    params.search([('key', '=like', 'hadir_chat.%')]).unlink()
+    # Except the ids of its own two users, switched off above: a reinstall takes them back instead of refusing its own
+    # logins as someone else's (Session 4 on Odoo 20, 2026-12-31: «يوجد مستخدم … لم تُنشئه هذه الوحدة» after a reinstall).
+    params.search([('key', '=like', 'hadir_chat.%'), ('key', 'not in', OWN_USERS)]).unlink()
     _logger.info('Hadir Chat uninstalled: %s key(s) revoked', count)

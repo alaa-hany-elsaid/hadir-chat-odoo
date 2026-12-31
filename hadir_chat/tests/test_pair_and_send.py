@@ -10,6 +10,7 @@ import json
 from contextlib import contextmanager
 from unittest.mock import patch
 
+from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
 
 from ..params import icp_get, icp_set
@@ -229,8 +230,27 @@ class TestCleanReinstall(TransactionCase):
         self.assertEqual(pairing._param('website_config:'), '{"ttl": 300}')
 
     def test_uninstall_leaves_no_parameter_behind(self):
-        from ..hooks import uninstall_hook
+        from ..hooks import OWN_USERS, uninstall_hook
         params = self.env['ir.config_parameter'].sudo()
         icp_set(params, 'hadir_chat.pairing_id', 'p-test')
         uninstall_hook(self.env)
-        self.assertFalse(params.search([('key', '=like', 'hadir_chat.%')]))
+        # Only the ids of the module's own (now switched-off) users stay, so a reinstall takes them back.
+        left = params.search([('key', '=like', 'hadir_chat.%')]).mapped('key')
+        self.assertFalse(set(left) - set(OWN_USERS))
+        self.assertFalse(icp_get(params, 'hadir_chat.pairing_id'))
+
+    def test_a_reinstall_takes_back_its_own_users_and_pairs(self):
+        # Session 4, 2026-12-31: install, uninstall, install, pair: «يوجد مستخدم في Odoo باسم الدخول hadir.ai لم تُنشئه
+        # هذه الوحدة». The uninstall forgot which users were its own.
+        from ..hooks import uninstall_hook
+        pairing = self.env['hadir.pairing'].sudo()
+        ai, bot = pairing._ai_user(), pairing._bot_user()
+        uninstall_hook(self.env)
+        self.assertFalse(ai.active or bot.active)
+        again_ai, again_bot = pairing._ai_user(), pairing._bot_user()
+        self.assertEqual((again_ai, again_bot), (ai, bot))
+        self.assertTrue(again_ai.active and again_bot.active)
+        # Someone else's user with the same login is still refused, never taken over.
+        self.env['ir.config_parameter'].sudo().search([('key', '=', 'hadir_chat.ai_user_id')]).unlink()
+        with self.assertRaises(UserError):
+            pairing._ai_user()
