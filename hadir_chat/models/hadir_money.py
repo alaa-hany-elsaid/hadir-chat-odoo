@@ -51,6 +51,9 @@ def check_caller(env, *rights):
     if env.uid != int(pairing._param('bot_user_id') or 0):
         raise AccessError(_('Only Hadir Chat may ask for this.'))
     listed = set((pairing._param('rights') or '').split(','))
+    if rights and not listed & set(rights) and pairing._refresh_rights_once():
+        # Right after pairing the rights may not be here yet: fetched once, then checked again.
+        listed = set((pairing._param('rights') or '').split(','))
     if rights and not listed & set(rights):
         raise HadirRefused('right_missing', 'Hadir Chat has not turned this on for this database.')
 
