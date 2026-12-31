@@ -19,4 +19,7 @@ def uninstall_hook(env_or_cr, registry=None):
     params = env['ir.config_parameter'].sudo()
     ids = [int(icp_get(params, f'hadir_chat.{p}') or 0) for p in ('ai_user_id', 'bot_user_id')]
     env['res.users'].sudo().with_context(active_test=False).browse([i for i in ids if i]).exists().write({'active': False})
+    # Every system parameter the module kept (pairing, secrets, rights, caches): a reinstall starts unpaired and clean,
+    # never with the old pairing that Hadir no longer knows (found on Odoo 20: «No longer connected» after a reinstall).
+    params.search([('key', '=like', 'hadir_chat.%')]).unlink()
     _logger.info('Hadir Chat uninstalled: %s key(s) revoked', count)

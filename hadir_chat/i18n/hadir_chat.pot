@@ -1278,3 +1278,8 @@ msgstr ""
 #: code:addons/hadir_chat/wizard/hadir_send_message.py:0
 msgid "This database is not the one connected to Hadir Chat. Connect it again with a new code from Hadir Chat."
 msgstr ""
+
+#. module: hadir_chat
+#: code:addons/hadir_chat/models/res_config_settings.py:0
+msgid "No longer connected to Hadir Chat — connect again."
+msgstr ""
