@@ -223,3 +223,30 @@ class TestMoney(TransactionCase):
         self.env['ir.model.data'].create({'module': 'oldshop', 'name': 'product_12', 'model': 'product.template', 'res_id': tmpl.id})
         self.assertEqual([r['id'] for r in Tmpl.with_user(self.bot).hadir_unpublished(query='Imported test product')], [tmpl.id])
 
+
+    def test_a_staff_payment_needs_billing_rights(self):
+        """Owner, 2026-12-31: reading an invoice is not enough to mark it paid through Hadir's staff tool."""
+        from ..controllers import main as m
+        group_ids = 'group_ids' if 'group_ids' in self.env['res.users']._fields else 'groups_id'
+        Users = self.env['res.users'].with_context(no_reset_password=True)
+        reader = Users.create({'name': 'Invoice reader (test)', 'login': 'reader@users.noreply.test',
+                               group_ids: [(6, 0, [self.env.ref('base.group_user').id, self.env.ref('account.group_account_readonly').id])]})
+        biller = Users.create({'name': 'Biller (test)', 'login': 'biller@users.noreply.test',
+                               group_ids: [(6, 0, [self.env.ref('base.group_user').id, self.env.ref('account.group_account_invoice').id])]})
+        args = {'invoice_id': self.invoice.id, 'amount_minor': 1000, 'currency': self.invoice.currency_id.name,
+                'currency_digits': self.invoice.currency_id.decimal_places, 'idempotency_key': 'k-1'}
+        with self.assertRaises(m.ToolRefused) as e:
+            m._record_payment(self.env(user=reader.id), dict(args))
+        self.assertEqual(e.exception.code, 'not_allowed')
+        self.assertIn('Invoicing', str(e.exception))
+        answer = m._record_payment(self.env(user=biller.id), dict(args))
+        self.assertFalse(answer['duplicate'])
+
+    def test_an_idempotency_key_is_reserved_before_the_tool_runs(self):
+        from ..controllers import main as m
+        key = 'hadir_chat.tool.test-reserve'
+        self.assertIsNone(m._reserve(self.env, key, self.env.uid))
+        # The same key again while the first is still running: in progress, never a second run.
+        self.assertEqual(m._reserve(self.env, key, self.env.uid), '{"error": "in_progress"}')
+        self.env.cr.execute("UPDATE ir_config_parameter SET value = %s WHERE key = %s", ('{"payment_id": 1}', key))
+        self.assertEqual(m._reserve(self.env, key, self.env.uid), '{"payment_id": 1}')
