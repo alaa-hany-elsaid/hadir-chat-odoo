@@ -32,15 +32,18 @@ def _company_domain(user):
 def _pos_helpers(env):
     """Odoo's own products, never offered to a customer: POS's tip and discount products (pos.config), and every product
     an Odoo module created (gift card, eWallet top-up, donation, delivery…). A merchant's products have no external id,
-    or one from an export or import."""
+    or one whose prefix is not an installed or known module (an export, an import, a migration)."""
     ids = set()
     if 'pos.config' in env:
         configs = env['pos.config'].sudo().search([])
         for field in ('tip_product_id', 'discount_product_id'):
             if field in configs._fields:
                 ids |= set(configs.mapped(f'{field}.product_tmpl_id').ids)
+    # Only a real module's records: a CSV import with ids like «oldshop.product_12» stores «oldshop» as the module name,
+    # and those are the merchant's own products (Session 4).
+    modules = env['ir.module.module'].sudo().search([]).mapped('name')
     data = env['ir.model.data'].sudo().search([('model', 'in', ('product.template', 'product.product')),
-                                               ('module', 'not in', ('__export__', '__import__'))])
+                                               ('module', 'in', modules)])
     templates = {d.res_id for d in data if d.model == 'product.template'}
     variants = [d.res_id for d in data if d.model == 'product.product']
     if variants:
