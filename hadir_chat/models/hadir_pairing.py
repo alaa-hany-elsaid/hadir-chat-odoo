@@ -592,8 +592,11 @@ class HadirPairing(models.AbstractModel):
         """This database forgets its pairing, whatever Hadir answered: every key this module made goes."""
         self._revoke_all()
         for key in ('pairing_id', 'pairing_secret', 'events_url', 'members_pending', 'members_synced_at', 'engine_settings',
-                    'widget_identity_secret'):
+                    'widget_identity_secret', 'rights_refreshed_at'):
             self._set(key, False)
+        # The rights end with the pairing: a new pairing (maybe another Hadir workspace) starts with none until it fetches
+        # its own, never the previous pairing's.
+        self._apply_automation_rights([])
         # Every cached website config (one per channel): the chat stops on the very next page.
         self.env['ir.config_parameter'].sudo().search([('key', '=like', 'hadir_chat.website_config:%')]).unlink()
         # Every employee link ends with the pairing.
