@@ -1186,7 +1186,7 @@ msgstr ""
 
 #. module: hadir_chat
 #: model:ir.module.module,shortdesc:base.module_hadir_chat
-msgid "WhatsApp Inbox Connector"
+msgid "Hadir Chat – Omnichannel Inbox & AI Sales for Odoo"
 msgstr ""
 
 #. module: hadir_chat

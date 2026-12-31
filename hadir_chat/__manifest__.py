@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
-    'name': 'WhatsApp Inbox Connector',
-    'summary': 'Connect Odoo to the Hadir Chat inbox: WhatsApp, Instagram, Messenger and live chat with each customer\'s Odoo orders, invoices and contacts, WhatsApp messages and templates from Odoo, contact sync, and «حاضر AI» replies. Free, full Arabic.',
+    'name': 'Hadir Chat – Omnichannel Inbox & AI Sales for Odoo',
+    'summary': 'حاضر شات: كل قنواتك في صندوق واحد، من واتساب وإنستغرام وماسنجر وتليجرام لمحادثة الموقع، ومعاها حاضر AI بيرد ويبيع ويحصّل من داخل Odoo',
     'description': 'Connects Odoo to Hadir Chat (hadir.chat). Your team answers WhatsApp, Instagram, Messenger and live chat in one inbox and sees '
                    'each customer\'s Odoo orders, deliveries and invoices beside the conversation. Send WhatsApp messages and '
                    'approved templates from customers, sales orders and invoices; keep customers in step with Hadir Chat contacts; '
