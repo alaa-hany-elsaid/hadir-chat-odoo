@@ -32,7 +32,9 @@ def _minor(amount, currency):
 
 
 def _money(amount, currency):
-    return {'amount_minor': _minor(amount, currency), 'currency': currency.name if currency else None}
+    """Minor units with this database's own decimals for the currency, said beside the amount (currency_digits)."""
+    return {'amount_minor': _minor(amount, currency), 'currency': currency.name if currency else None,
+            'currency_digits': currency.decimal_places if currency else 2}
 
 
 def _iso(value):
@@ -223,6 +225,7 @@ def _record_payment(env, args):
     from ..models.hadir_money import HadirRefused, record_payment
     try:
         answer = record_payment(env, args['invoice_id'], args['amount_minor'], currency=args.get('currency'),
+                                currency_digits=args.get('currency_digits'),
                                 journal_id=args.get('journal_id'), payment_date=args.get('payment_date'),
                                 external_ref=args.get('external_ref'), allow_partial=args.get('allow_partial', True),
                                 reference=args.get('reference'))
@@ -264,9 +267,9 @@ TOOLS = {
     'odoo.confirm_delivery': (_confirm_delivery, 'write', 'Staff (confirmed in Hadir): validate the delivery of an order',
                               _schema({'order_id': INT, 'picking_id': INT, 'idempotency_key': STR, 'note': STR}, ['idempotency_key'])),
     'odoo.record_payment': (_record_payment, 'write', 'Staff (confirmed in Hadir): register a customer payment on an invoice',
-                            _schema({'invoice_id': INT, 'amount_minor': INT, 'currency': STR, 'journal_id': INT, 'reference': STR,
+                            _schema({'invoice_id': INT, 'amount_minor': INT, 'currency': STR, 'currency_digits': INT, 'journal_id': INT, 'reference': STR,
                                      'payment_date': STR, 'external_ref': STR, 'allow_partial': {'type': 'boolean'},
-                                     'idempotency_key': STR, 'note': STR}, ['invoice_id', 'amount_minor', 'currency', 'idempotency_key'])),
+                                     'idempotency_key': STR, 'note': STR}, ['invoice_id', 'amount_minor', 'currency', 'currency_digits', 'idempotency_key'])),
     'odoo.create_customer': (_create_customer, 'write', 'Staff (confirmed in Hadir): create a customer',
                              _schema({'name': STR, 'phone': STR, 'email': STR, 'idempotency_key': STR, 'note': STR}, ['name', 'idempotency_key'])),
     'odoo.schedule_activity': (_schedule, 'write', 'Schedule an activity on a record', _schema({'res_model': STR, 'res_id': INT, 'summary': STR, 'date_deadline': STR}, ['res_model', 'res_id', 'summary', 'date_deadline'])),
