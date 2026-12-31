@@ -42,6 +42,9 @@ class ProductTemplate(models.Model):
         raw = product.sudo()[f'image_{size}']
         if not raw:
             return {'error': 'no_image'}
-        data = base64.b64decode(raw)
-        return {'mimetype': _mimetype(data), 'data': raw.decode() if isinstance(raw, bytes) else raw,
+        # Odoo 20 reads a BinaryValue (raw bytes in .content); 16-19 read base64 bytes.
+        data = raw.content if hasattr(raw, 'content') else base64.b64decode(raw)
+        if not data:
+            return {'error': 'no_image'}
+        return {'mimetype': _mimetype(data), 'data': base64.b64encode(data).decode(),
                 'write_date': product.write_date.isoformat() if product.write_date else None}
