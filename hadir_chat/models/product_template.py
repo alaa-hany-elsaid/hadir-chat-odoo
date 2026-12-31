@@ -67,3 +67,27 @@ class ProductTemplate(models.Model):
             counted = value is True or value == 'product'
             out[str(product.id)] = float(product.qty_available) if counted and 'qty_available' in product._fields else None
         return out
+
+    @api.model
+    def hadir_unpublished(self, query=None, ids=None, limit=10):
+        """Products for sale that are not published on the website, for Hadir's «إرسال منتجات غير منشورة» (owner,
+        2026-12-31): [{id, name, list_price, currency, default_code, quantity}], quantity None when Odoo does not count
+        it. Hadir's AI or automation user only. Read as the superuser: on Odoo 16 the read-only user is a portal user, and
+        the website's portal rule shows it published products only (final round). The sale price only: never a cost,
+        a vendor price or a valuation."""
+        user = self.env.user
+        if not (user.has_group('hadir_chat.group_hadir_ai_read') or user.has_group('hadir_chat.group_hadir_automation')):
+            raise AccessError(_('Only Hadir Chat may ask for this.'))
+        domain = [('sale_ok', '=', True), ('active', '=', True)]
+        if 'is_published' in self._fields:
+            domain.append(('is_published', '=', False))
+        if ids:
+            domain.append(('id', 'in', [int(i) for i in ids][:50]))
+        if query:
+            q = str(query)[:80]
+            domain += ['|', ('name', 'ilike', q), ('default_code', 'ilike', q)]
+        rows = self.sudo().search(domain, limit=max(1, min(int(limit or 10), 50)), order='name, id')
+        stock = self.hadir_stock(rows.ids) if 'qty_available' in rows._fields else {}
+        return [{'id': r.id, 'name': r.name, 'list_price': r.list_price, 'currency': r.currency_id.name,
+                 'default_code': r.default_code or False, 'quantity': stock.get(str(r.id))} for r in rows]
+

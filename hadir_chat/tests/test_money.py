@@ -185,3 +185,17 @@ class TestMoney(TransactionCase):
         self.assertNotIn(str(10 ** 9), answer)
         with self.assertRaises(AccessError):
             Tmpl.with_user(self.env.ref('base.user_admin')).hadir_stock([counted.id])
+
+    def test_unpublished_products_for_hadir(self):
+        Tmpl = self.env['product.template']
+        vals = {'name': 'Unpublished test product', 'sale_ok': True, 'list_price': 77.0}
+        if 'is_published' in Tmpl._fields:
+            vals['is_published'] = False
+        tmpl = Tmpl.create(vals)
+        rows = Tmpl.with_user(self.bot).hadir_unpublished(query='Unpublished test product')
+        self.assertEqual([r['id'] for r in rows], [tmpl.id])
+        self.assertEqual(rows[0]['list_price'], 77.0)
+        self.assertEqual(set(rows[0]), {'id', 'name', 'list_price', 'currency', 'default_code', 'quantity'})
+        with self.assertRaises(AccessError):
+            Tmpl.with_user(self.env.ref('base.user_admin')).hadir_unpublished()
+
