@@ -162,7 +162,12 @@ class TestMoney(TransactionCase):
         from PIL import Image
         buf = io.BytesIO()
         Image.new('RGB', (800, 800), (120, 40, 160)).save(buf, format='PNG')
-        tmpl.write({'sale_ok': True, 'image_1920': base64.b64encode(buf.getvalue())})
+        try:  # Odoo 20 takes a BinaryValue, 16-19 base64
+            from odoo.tools.binary import BinaryBytes
+            image = BinaryBytes(buf.getvalue())
+        except ImportError:
+            image = base64.b64encode(buf.getvalue())
+        tmpl.write({'sale_ok': True, 'image_1920': image})
         answer = self.env['product.template'].with_user(self.bot).hadir_product_image(tmpl.id, size=512)
         self.assertIn(answer['mimetype'], ('image/png', 'image/jpeg', 'image/webp'))
         self.assertTrue(answer['data'] and answer['write_date'])
