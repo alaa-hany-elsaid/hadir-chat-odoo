@@ -44,5 +44,5 @@ msgstr ""
 
 #. module: hadir_chat_crm
 #: model:ir.module.module,shortdesc:base.module_hadir_chat_crm
-msgid "WhatsApp Inbox Connector: CRM"
+msgid "Hadir Chat: CRM"
 msgstr ""

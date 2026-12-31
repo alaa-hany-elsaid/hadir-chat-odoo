@@ -1,6 +1,6 @@
-========================
-WhatsApp Inbox Connector
-========================
+==================================================
+Hadir Chat – Omnichannel Inbox & AI Sales for Odoo
+==================================================
 
 This module connects Odoo 16.0 to `Hadir Chat <https://hadir.chat>`_.
 

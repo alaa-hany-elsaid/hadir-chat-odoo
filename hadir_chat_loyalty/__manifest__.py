@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 {
-    'name': 'WhatsApp Inbox Connector: Loyalty and coupons',
+    'name': 'Hadir Chat: Loyalty and coupons',
     'summary': 'Installed by itself with Loyalty: tells Hadir Chat when a coupon is used, and lets it create the coupons a journey sends.',
     'version': '16.0.0.3.0',
     'category': 'Hidden',

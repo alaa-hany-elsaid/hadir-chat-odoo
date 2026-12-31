@@ -39,5 +39,5 @@ msgstr ""
 
 #. module: hadir_chat_loyalty
 #: model:ir.module.module,shortdesc:base.module_hadir_chat_loyalty
-msgid "WhatsApp Inbox Connector: Loyalty and coupons"
+msgid "Hadir Chat: Loyalty and coupons"
 msgstr ""
