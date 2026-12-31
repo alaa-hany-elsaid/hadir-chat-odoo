@@ -1,0 +1,47 @@
+# -*- coding: utf-8 -*-
+"""A product's image for Hadir (owner, 2026-12-31, agreed with Session 4): products that are not published in an online
+shop can still go to a customer as a card. Hadir shows the product at its sale price and needs its picture; there is no
+shop page to take it from, so the module hands it over. Only the image: never a cost, a valuation or a buying price."""
+import base64
+
+from odoo import _, api, models
+from odoo.exceptions import AccessError
+
+SIZES = (128, 256, 512, 1024)
+
+
+def _mimetype(data):
+    head = data[:12]
+    if head.startswith(b'\x89PNG'):
+        return 'image/png'
+    if head.startswith(b'\xff\xd8'):
+        return 'image/jpeg'
+    if head[:4] == b'RIFF' and head[8:12] == b'WEBP':
+        return 'image/webp'
+    if head.startswith(b'GIF8'):
+        return 'image/gif'
+    return 'application/octet-stream'
+
+
+class ProductTemplate(models.Model):
+    _inherit = 'product.template'
+
+    @api.model
+    def hadir_product_image(self, product_id, size=512):
+        """{mimetype, data (base64), write_date} for one product that is active and for sale, at most `size` pixels
+        (128, 256, 512 or 1024); {error: not_found | not_for_sale | no_image} otherwise. Hadir's AI or automation user only."""
+        user = self.env.user
+        if not (user.has_group('hadir_chat.group_hadir_ai_read') or user.has_group('hadir_chat.group_hadir_automation')):
+            raise AccessError(_('Only Hadir Chat may ask for this.'))
+        size = max((s for s in SIZES if s <= int(size or 512)), default=128)
+        product = self.with_context(active_test=False).browse(int(product_id)).exists()
+        if not product:
+            return {'error': 'not_found'}
+        if not product.active or not product.sale_ok:
+            return {'error': 'not_for_sale'}
+        raw = product.sudo()[f'image_{size}']
+        if not raw:
+            return {'error': 'no_image'}
+        data = base64.b64decode(raw)
+        return {'mimetype': _mimetype(data), 'data': raw.decode() if isinstance(raw, bytes) else raw,
+                'write_date': product.write_date.isoformat() if product.write_date else None}
