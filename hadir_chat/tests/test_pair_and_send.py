@@ -126,6 +126,9 @@ class TestPairAndSend(TransactionCase):
         apikey_ids = self.env['hadir.member.key'].sudo().search([]).mapped('apikey_id')
         self.assertFalse(self.env['res.users.apikeys'].sudo().browse(apikey_ids).exists())
 
+        # The rights end with it too (owner, 2026-12-31: a new pairing never inherits them).
+        self.assertFalse(self.env['hadir.pairing'].sudo()._param('rights'))
+
     def test_settings_are_saved_and_read_back(self):
         settings = self.admin_env['res.config.settings'].create({
             'hadir_api_key': 'test-key', 'hadir_signing_secret': 'test-secret',
