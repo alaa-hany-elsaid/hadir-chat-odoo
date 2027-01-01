@@ -1,0 +1,42 @@
+# Arabic translation of hadir_chat_pos
+msgid ""
+msgstr ""
+"Project-Id-Version: hadir_chat_pos\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-30 01:13+0000\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+
+#. module: hadir_chat_pos
+#: model:ir.model.fields,field_description:hadir_chat_pos.field_pos_order__display_name
+#: model:ir.model.fields,field_description:hadir_chat_pos.field_pos_session__display_name
+msgid "Display Name"
+msgstr "الاسم المعروض"
+
+#. module: hadir_chat_pos
+#: model:ir.model.fields,field_description:hadir_chat_pos.field_pos_order__id
+#: model:ir.model.fields,field_description:hadir_chat_pos.field_pos_session__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: hadir_chat_pos
+#: model:ir.module.module,summary:base.module_hadir_chat_pos
+msgid "Installed by itself with Point of Sale: tells Hadir Chat about till sales, payments and refunds."
+msgstr "يُثبَّت تلقائيًا مع نقطة البيع: يُبلغ حاضر شات بمبيعات الكاشير ودفعاتها ومرتجعاتها."
+
+#. module: hadir_chat_pos
+#: model:ir.model,name:hadir_chat_pos.model_pos_order
+msgid "Point of Sale Order"
+msgstr "طلب نقطة البيع"
+
+#. module: hadir_chat_pos
+#: model:ir.model,name:hadir_chat_pos.model_pos_session
+msgid "Point of Sale Session"
+msgstr "جلسة نقطة البيع"
+
+#. module: hadir_chat_pos
+#: model:ir.module.module,shortdesc:base.module_hadir_chat_pos
+msgid "Hadir Chat: Point of Sale"
+msgstr "حاضر شات: نقاط البيع"

@@ -1,4 +1,5 @@
 id,name,model_id,group_id/id,operation,domain
+access_hadir_conversations_send,hadir.conversations send,hadir.conversations,hadir_chat.group_hadir_send,cru,
 access_hadir_send_message_send,hadir.send.message send,hadir.send.message,hadir_chat.group_hadir_send,cru,
 access_hadir_member_key_system,hadir.member.key system,hadir.member.key,base.group_system,crud,
 access_hadir_ai_product_template,hadir ai product.template,product.template,hadir_chat.group_hadir_ai_read,r,
@@ -10,3 +11,10 @@ access_hadir_ai_stock_picking,hadir ai stock.picking (deliveries),stock.picking,
 access_hadir_ai_account_move,hadir ai account.move (customer invoices),account.move,hadir_chat.group_hadir_ai_read,r,"[('move_type', 'in', ('out_invoice', 'out_refund'))]"
 access_hadir_ai_res_partner,hadir ai res.partner,res.partner,hadir_chat.group_hadir_ai_read,r,
 access_hadir_ai_res_currency,hadir ai res.currency,res.currency,hadir_chat.group_hadir_ai_read,r,
+access_hadir_conversations_option_send,hadir.conversations.option send,hadir.conversations.option,hadir_chat.group_hadir_send,cru,
+access_hadir_automation_payment_transaction,payment.transaction hadir automation,payment.transaction,hadir_chat.group_hadir_automation,r,
+access_hadir_automation_payment_provider,payment.provider hadir automation,payment.provider,hadir_chat.group_hadir_automation,r,
+access_hadir_automation_payment_method,payment.method hadir automation,payment.method,hadir_chat.group_hadir_automation,r,
+access_hadir_ai_account_payment,hadir ai account.payment (customer receipts),account.payment,hadir_chat.group_hadir_ai_read,r,"[('payment_type', '=', 'inbound'), ('partner_type', '=', 'customer')]"
+access_hadir_ai_account_move_line,hadir ai account.move.line (customer invoices),account.move.line,hadir_chat.group_hadir_ai_read,r,"[('move_id.move_type', 'in', ('out_invoice', 'out_refund'))]"
+access_hadir_ai_account_payment_term,hadir ai account.payment.term,account.payment.term,hadir_chat.group_hadir_ai_read,r,
