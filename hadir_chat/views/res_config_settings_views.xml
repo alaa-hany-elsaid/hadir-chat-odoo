@@ -8,7 +8,7 @@
             <xpath expr="//form" position="inside">
                 <app string="Hadir Chat" name="hadir_chat">
                     <block title="Hadir Chat">
-                        <setting string="Connection" help="Paste the code from Hadir Chat («الإعدادات ← التكاملات ← Odoo»). That is all: your customers, orders, invoices and team connect by themselves.">
+                        <setting string="Connection" help="Paste the code from Hadir Chat («الإعدادات ← خيارات الربط ← Odoo»). That is all: your customers, orders, invoices and team connect by themselves.">
                             <field name="hadir_paired" invisible="1"/>
                             <div invisible="not hadir_paired" class="text-success fw-bold">✓ Connected to Hadir Chat</div>
                             <div invisible="not hadir_lost_note" class="text-warning fw-bold"><field name="hadir_lost_note" readonly="1" nolabel="1"/></div>

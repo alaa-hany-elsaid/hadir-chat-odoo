@@ -251,7 +251,7 @@ class HadirPairing(models.AbstractModel):
         self._check_admin()
         code = (code or '').strip().upper()
         if not code.startswith('HOP-'):
-            raise UserError(_('Paste the pairing code from Hadir Chat («الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر»).'))
+            raise UserError(_('Paste the pairing code from Hadir Chat («الإعدادات ← خيارات الربط ← Odoo ← ربط وحدة حاضر»).'))
         base = engine_url()
         ai, bot = self._ai_user(), self._bot_user()
         ai_key, ai_exp, ai_id = self._mint(ai, 'ai')

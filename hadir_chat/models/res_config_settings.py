@@ -76,7 +76,7 @@ class ResConfigSettings(models.TransientModel):
             return []
         return [(str(c.get('inbox_id')), c.get('name') or str(c.get('inbox_id'))) for c in (config_ or {}).get('channels') or []]
 
-    hadir_pairing_code = fields.Char(string='Pairing code', help='HOP-… from Hadir Chat: «الإعدادات ← التكاملات ← Odoo ← ربط وحدة حاضر». 30 minutes, once.')
+    hadir_pairing_code = fields.Char(string='Pairing code', help='HOP-… from Hadir Chat: «الإعدادات ← خيارات الربط ← Odoo ← ربط وحدة حاضر». 30 minutes, once.')
     hadir_paired = fields.Boolean(string='Paired with Hadir Chat', compute='_compute_hadir_paired')
 
     hadir_lost_note = fields.Char(compute='_compute_hadir_paired')
