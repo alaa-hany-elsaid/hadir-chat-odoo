@@ -5,14 +5,20 @@
         <field name="model">hadir.send.message</field>
         <field name="arch" type="xml">
             <form string="Send WhatsApp">
+                <field name="paired" invisible="1"/>
+                <field name="send_is_template" invisible="1"/>
                 <group>
                     <field name="partner_id"/>
-                    <field name="phone"/>
-                    <field name="mode" widget="radio"/>
-                    <field name="text" attrs="{'invisible': [('mode', '!=', 'text')]}"/>
-                    <field name="template_name" attrs="{'invisible': [('mode', '!=', 'template')]}"/>
-                    <field name="template_language" attrs="{'invisible': [('mode', '!=', 'template')]}"/>
-                    <field name="template_params" attrs="{'invisible': [('mode', '!=', 'template')]}"/>
+                    <field name="phone" class="o_hadir_ltr"/>
+                    <field name="send_option" attrs="{'invisible': [('paired', '=', False)]}"/>
+                    <field name="mode" widget="radio" attrs="{'invisible': [('paired', '=', True)]}"/>
+                    <field name="text" attrs="{'invisible': ['|', '&amp;', ('paired', '=', True), ('send_is_template', '=', True), '&amp;', ('paired', '=', False), ('mode', '!=', 'text')]}"
+                           placeholder="Your message (within 24 hours of the customer's last message)"/>
+                    <field name="values_text" attrs="{'invisible': ['|', ('paired', '=', False), ('send_is_template', '=', False)]}"/>
+                    <field name="attach_document" attrs="{'invisible': [('paired', '=', False)]}"/>
+                    <field name="template_name" attrs="{'invisible': ['|', ('paired', '=', True), ('mode', '!=', 'template')]}"/>
+                    <field name="template_language" attrs="{'invisible': ['|', ('paired', '=', True), ('mode', '!=', 'template')]}"/>
+                    <field name="template_params" attrs="{'invisible': ['|', ('paired', '=', True), ('mode', '!=', 'template')]}"/>
                 </group>
                 <footer>
                     <button name="action_send" type="object" string="Send" class="btn-primary"/>

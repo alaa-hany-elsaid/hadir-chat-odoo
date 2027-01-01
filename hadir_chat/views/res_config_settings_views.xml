@@ -11,33 +11,114 @@
                     <div class="row mt16 o_settings_container">
                         <div class="col-12 col-lg-6 o_setting_box">
                             <div class="o_setting_right_pane">
-                                <span class="o_form_label">Pair with Hadir Chat</span>
-                                <div class="text-muted">Paste the HOP-… code from Hadir Chat. The module makes the «حاضر AI» (read only) and Hadir automation users and their keys, then links your employees by email. Only employees who turn on «Use Hadir Chat with my Odoo access» in their own preferences get a key.</div>
-                                <field name="hadir_paired" invisible="1"/>
-                                <field name="hadir_pairing_code" placeholder="HOP-XXXXXXXX" attrs="{'invisible': [('hadir_paired', '=', True)]}"/>
-                                <button name="action_hadir_pair" type="object" string="Pair" class="btn-primary" attrs="{'invisible': [('hadir_paired', '=', True)]}"/>
-                                <button name="action_hadir_sync_members" type="object" string="Link every employee to Hadir" class="btn-link" attrs="{'invisible': [('hadir_paired', '=', False)]}"/>
-                                <button name="action_hadir_unpair" type="object" string="Disconnect" class="btn-link text-danger" attrs="{'invisible': [('hadir_paired', '=', False)]}"/>
+                                <span class="o_form_label">Connection</span>
+                                <div class="text-muted">Paste the code from Hadir Chat («الإعدادات ← خيارات الربط ← Odoo»). That is all: your customers, orders, invoices and team connect by themselves.</div>
+                                <div class="content-group mt8">
+                            <field name="hadir_paired" invisible="1"/>
+                            <div attrs="{'invisible': [('hadir_paired', '=', False)]}" class="text-success fw-bold">✓ Connected to Hadir Chat</div>
+                            <div attrs="{'invisible': [('hadir_lost_note', '=', False)]}" class="text-warning fw-bold"><field name="hadir_lost_note" readonly="1" nolabel="1"/></div>
+                            <div attrs="{'invisible': [('hadir_paired', '=', True)]}" class="text-muted">Not connected: paste the code from Hadir Chat.</div>
+                            <field name="hadir_pairing_code" attrs="{'invisible': [('hadir_paired', '=', True)]}" placeholder="HOP-XXXXXXXX"/>
+                            <button name="action_hadir_pair" noSaveDialog="true" type="object" string="Connect" class="btn-primary" attrs="{'invisible': [('hadir_paired', '=', True)]}"/>
+                            <button name="action_hadir_unpair" type="object" string="Disconnect" class="btn btn-outline-danger btn-sm mt-2" attrs="{'invisible': [('hadir_paired', '=', False)]}"
+                                    confirm="Disconnect Odoo from Hadir Chat? Customer notifications and the chat on your website stop until you connect again."/>
+                        </div>
                             </div>
                         </div>
                         <div class="col-12 col-lg-6 o_setting_box">
                             <div class="o_setting_right_pane">
-                                <span class="o_form_label">API key</span>
-                                <div class="text-muted">A Hadir Chat API key with the messaging scope, and its signing secret.</div>
-                                <field name="hadir_api_key" password="True"/>
-                                <field name="hadir_signing_secret" password="True"/>
-                                <button name="action_hadir_test_connection" type="object" string="Test connection" class="btn-link"/>
+                                <span class="o_form_label">Show Hadir chat on my website</span>
+                                <div class="text-muted">Your website visitors chat with your team in Hadir Chat; the sales popup («إشعار المبيعات») shows with it when it is on in Hadir Chat. Needs the Website app.</div>
+                                <div class="content-group mt8">
+                            <field name="hadir_widget_enabled"/>
+                            <field name="hadir_widget_note" readonly="1" attrs="{'invisible': [('hadir_widget_note', '=', False)]}" class="text-muted"/>
+                            <field name="hadir_widget_channel_count" invisible="1"/>
+                            <div attrs="{'invisible': ['|', ('hadir_widget_enabled', '=', False), ('hadir_widget_channel_count', '&lt;', 2)]}">
+                                <field name="hadir_widget_inbox" placeholder="Which website channel"/>
+                            </div>
+                        </div>
                             </div>
                         </div>
                         <div class="col-12 col-lg-6 o_setting_box">
                             <div class="o_setting_right_pane">
-                                <span class="o_form_label">WhatsApp inbox</span>
-                                <field name="hadir_default_inbox_id"/>
+                                <span class="o_form_label">Show advanced options</span>
+                                <div class="content-group mt8">
+                            <field name="hadir_show_advanced"/>
+                        </div>
+                            </div>
+                        </div>
+                    </div>
+                    <h2 attrs="{'invisible': [('hadir_show_advanced', '=', False)]}">Advanced</h2>
+                    <div class="row mt16 o_settings_container" attrs="{'invisible': [('hadir_show_advanced', '=', False)]}">
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">Chat on these pages only</span>
+                                <div class="text-muted">Paths separated by commas, for example /shop, /contactus. Empty: every page.</div>
+                                <div class="content-group mt8">
+                            <field name="hadir_widget_include" class="o_hadir_ltr" placeholder="/shop, /contactus"/>
+                        </div>
                             </div>
                         </div>
                         <div class="col-12 col-lg-6 o_setting_box">
-                            <div class="o_setting_left_pane"><field name="hadir_sync_contacts"/></div>
-                            <div class="o_setting_right_pane"><span class="o_form_label">Send new and changed customers to Hadir Chat</span></div>
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">Never show the chat on</span>
+                                <div class="text-muted">Paths separated by commas, for example /my.</div>
+                                <div class="content-group mt8">
+                            <field name="hadir_widget_exclude" class="o_hadir_ltr" placeholder="/my"/>
+                        </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">Hide the chat on phones</span>
+                                <div class="content-group mt8">
+                            <field name="hadir_widget_hide_on_phones"/>
+                        </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">Send customers to Hadir Chat</span>
+                                <div class="text-muted">On by default once connected: new and changed customers appear in Hadir Chat.</div>
+                                <div class="content-group mt8">
+                            <field name="hadir_sync_contacts"/>
+                            <button name="action_hadir_import_customers" type="object" string="Send existing customers again" class="btn-link"/>
+                        </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">Team</span>
+                                <div class="text-muted">Hadir Chat shows which employee answered from Odoo.</div>
+                                <div class="content-group mt8">
+                            <button name="action_hadir_sync_members" type="object" string="Send my team again" class="btn-link" attrs="{'invisible': [('hadir_paired', '=', False)]}"/>
+                        </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6 o_setting_box">
+                            <div class="o_setting_right_pane">
+                                <span class="o_form_label">Connect without the code (Odoo Online)</span>
+                                <div class="text-muted">Only when you cannot use the code: the access details from Hadir Chat («الإعدادات ← مفاتيح API»).</div>
+                                <div class="content-group mt8">
+                            <div class="row mt-2">
+                                <label for="hadir_api_key" string="Access key" class="col-lg-4 o_light_label"/>
+                                <field name="hadir_api_key" password="True" class="col-lg-8 o_hadir_ltr"/>
+                            </div>
+                            <div class="row">
+                                <label for="hadir_signing_secret" string="Second key" class="col-lg-4 o_light_label"/>
+                                <field name="hadir_signing_secret" password="True" class="col-lg-8 o_hadir_ltr"/>
+                            </div>
+                            <div class="row">
+                                <label for="hadir_default_inbox_id" string="WhatsApp channel number" class="col-lg-4 o_light_label"/>
+                                <field name="hadir_default_inbox_id" class="col-lg-8 o_hadir_ltr"/>
+                            </div>
+                            <button name="action_hadir_test_connection" noSaveDialog="true" type="object" string="Check the connection" class="btn-link"/>
+                        </div>
+                            </div>
+                        </div>
+                        <div class="col-12 alert alert-warning" role="alert">
+                            Anyone who manages this Odoo server can read and answer your Hadir Chat conversations through it.
+                            Replies sent from Odoo show in Hadir Chat as <bdi>«عبر Odoo»</bdi> with the employee's name.
                         </div>
                     </div>
                 </div>

@@ -1,12 +1,19 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_hadir_send_message_send,hadir.send.message send,model_hadir_send_message,group_hadir_send,1,1,1,0
-access_hadir_member_key_system,hadir.member.key system,model_hadir_member_key,base.group_system,1,1,1,1
+access_hadir_conversations_send,hadir.conversations send,hadir_chat.model_hadir_conversations,group_hadir_send,1,1,1,0
+access_hadir_send_message_send,hadir.send.message send,hadir_chat.model_hadir_send_message,group_hadir_send,1,1,1,0
+access_hadir_member_key_system,hadir.member.key system,hadir_chat.model_hadir_member_key,base.group_system,1,1,1,1
 access_hadir_ai_product_template,hadir ai product.template,product.model_product_template,group_hadir_ai_read,1,0,0,0
 access_hadir_ai_product_product,hadir ai product.product,product.model_product_product,group_hadir_ai_read,1,0,0,0
 access_hadir_ai_stock_quant,hadir ai stock.quant,stock.model_stock_quant,group_hadir_ai_read,1,0,0,0
 access_hadir_ai_sale_order,hadir ai sale.order,sale.model_sale_order,group_hadir_ai_read,1,0,0,0
 access_hadir_ai_sale_order_line,hadir ai sale.order.line,sale.model_sale_order_line,group_hadir_ai_read,1,0,0,0
-access_hadir_ai_stock_picking,hadir ai stock.picking,stock.model_stock_picking,group_hadir_ai_read,1,0,0,0
-access_hadir_ai_account_move,hadir ai account.move,account.model_account_move,group_hadir_ai_read,1,0,0,0
+access_hadir_ai_stock_picking,hadir ai stock.picking (deliveries),stock.model_stock_picking,group_hadir_ai_read,1,0,0,0
+access_hadir_ai_account_move,hadir ai account.move (customer invoices),account.model_account_move,group_hadir_ai_read,1,0,0,0
 access_hadir_ai_res_partner,hadir ai res.partner,base.model_res_partner,group_hadir_ai_read,1,0,0,0
 access_hadir_ai_res_currency,hadir ai res.currency,base.model_res_currency,group_hadir_ai_read,1,0,0,0
+access_hadir_conversations_option_send,hadir.conversations.option send,hadir_chat.model_hadir_conversations_option,group_hadir_send,1,1,1,0
+access_hadir_automation_payment_transaction,payment.transaction hadir automation,payment.model_payment_transaction,group_hadir_automation,1,0,0,0
+access_hadir_automation_payment_provider,payment.provider hadir automation,payment.model_payment_provider,group_hadir_automation,1,0,0,0
+access_hadir_ai_account_payment,hadir ai account.payment (customer receipts),account.model_account_payment,group_hadir_ai_read,1,0,0,0
+access_hadir_ai_account_move_line,hadir ai account.move.line (customer invoices),account.model_account_move_line,group_hadir_ai_read,1,0,0,0
+access_hadir_ai_account_payment_term,hadir ai account.payment.term,account.model_account_payment_term,group_hadir_ai_read,1,0,0,0
