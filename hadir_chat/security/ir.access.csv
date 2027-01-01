@@ -18,3 +18,5 @@ access_hadir_automation_payment_method,payment.method hadir automation,payment.m
 access_hadir_ai_account_payment,hadir ai account.payment (customer receipts),account.payment,hadir_chat.group_hadir_ai_read,r,"[('payment_type', '=', 'inbound'), ('partner_type', '=', 'customer')]"
 access_hadir_ai_account_move_line,hadir ai account.move.line (customer invoices),account.move.line,hadir_chat.group_hadir_ai_read,r,"[('move_id.move_type', 'in', ('out_invoice', 'out_refund'))]"
 access_hadir_ai_account_payment_term,hadir ai account.payment.term,account.payment.term,hadir_chat.group_hadir_ai_read,r,
+access_hadir_send_message_channel_send,hadir.send.message.channel send,hadir.send.message.channel,hadir_chat.group_hadir_send,cru,
+access_hadir_send_message_template_send,hadir.send.message.template send,hadir.send.message.template,hadir_chat.group_hadir_send,cru,

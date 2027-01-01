@@ -10,6 +10,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from ..models.hadir_client import HadirError
+from ..models.hadir_channels import pick_text, reason_text
 from ..models.hadir_pairing import hadir_time
 
 
@@ -57,8 +58,14 @@ class HadirConversations(models.TransientModel):
         try:
             return pairing._client().request(method, path, body) if body is not None else pairing._client().request(method, path)
         except HadirError as e:
-            if e.status == 409 or e.code == 'window_closed':
-                raise UserError(_('The customer has not written in the last 24 hours: use a WhatsApp template (the WhatsApp button).')) from None
+            given = pick_text(self.env, e.field('reason_text'))
+            if given:
+                raise UserError(given) from None
+            if e.code == 'channel_unavailable':
+                # Contract v5.4: the channel's real reason (Messenger / Instagram window, not connected, ...).
+                raise UserError(_('This channel cannot send now: %s', reason_text(self.env, e.field('reason')))) from None
+            if e.status == 409 or e.code in ('window_closed', 'needs_template'):
+                raise UserError(_('The customer has not written in the last 24 hours: use a WhatsApp template (the «Send message» button).')) from None
             if e.status == 429:
                 raise UserError(_('Too many requests to Hadir Chat. Wait a minute and try again.')) from None
             if e.code == 'unknown_user':

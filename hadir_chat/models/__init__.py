@@ -11,3 +11,4 @@ from . import res_users
 from . import hadir_money
 from . import product_template
 from . import hadir_facts
+from . import hadir_channels
