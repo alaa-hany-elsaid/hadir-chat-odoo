@@ -1287,3 +1287,266 @@ msgstr ""
 #: code:addons/hadir_chat/models/res_config_settings.py:0
 msgid "No longer connected to Hadir Chat — connect again."
 msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The conversation is open: you can write a normal message"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "Open for a staff reply up to 7 days after the customer's last message"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "Goes by email"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "Goes by SMS (charged to your account)"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "Over 24 hours since the customer's last message: choose an approved template"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "Over 24 hours since the customer's last Messenger message: you can send once they write again"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "Over 24 hours since the customer's last Instagram message: you can send once they write again"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The customer has not started a Telegram chat with you"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The customer has never written to you on this channel"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The record has no valid mobile number for this customer"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The record has no email address for this customer"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The customer asked to stop messages on this channel"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The customer is blocked in Hadir"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "This number has no approved WhatsApp template"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The channel is not connected: reconnect it in Hadir"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "SMS is not set up in Hadir"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "Not available on your current plan"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The customer has no open conversation and the workspace has several WhatsApp numbers: open a conversation with the customer first"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_channels.py:0
+msgid "The workspace has no WhatsApp number connected"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+#: model_terms:ir.ui.view,arch_db:hadir_chat.hadir_send_message_view_form
+#: model_terms:ir.ui.view,arch_db:hadir_chat.account_move_view_form_hadir
+#: model_terms:ir.ui.view,arch_db:hadir_chat.res_partner_view_form_hadir
+#: model_terms:ir.ui.view,arch_db:hadir_chat.sale_order_view_form_hadir
+#: model_terms:ir.ui.view,arch_db:hadir_chat.view_picking_form_hadir
+msgid "Send message"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Automatic: the best channel"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Now: %s"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Automatic: the best channel (now: %s)"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "%s (charged to your account)"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Choose where to send it."
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "Choose an approved WhatsApp template."
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "This channel cannot send now: %s"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "No channel can reach this customer now: %s"
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "This email address is not one of the customer's own addresses."
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_send_message.py:0
+msgid "The PDF goes only to the document's own customer: send it without the PDF, or from the customer's document."
+msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/wizard/hadir_conversations.py:0
+msgid "The customer has not written in the last 24 hours: use a WhatsApp template (the «Send message» button)."
+msgstr ""
+
+#. module: hadir_chat
+#: model_terms:ir.ui.view,arch_db:hadir_chat.hadir_send_message_view_form
+msgid "Your message"
+msgstr ""
+
+#. module: hadir_chat
+#: model_terms:ir.ui.view,arch_db:hadir_chat.hadir_send_message_view_form
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__unavailable_ids
+msgid "Not available now"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__channel_id
+msgid "Send through"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__channel_ids
+msgid "Channels"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__template_id
+msgid "Template"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message__subject
+msgid "Subject"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message_channel__reason_text
+msgid "Why"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields.selection,name:hadir_chat.selection__hadir_send_message_channel__state__ok
+msgid "Ready"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields.selection,name:hadir_chat.selection__hadir_send_message_channel__state__needs_template
+msgid "Needs a template"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields.selection,name:hadir_chat.selection__hadir_send_message_channel__state__disabled
+msgid "Not available"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,help:hadir_chat.field_hadir_send_message__subject
+msgid "Email only. Empty: the document title."
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model,name:hadir_chat.model_hadir_send_message
+msgid "Send a message through Hadir Chat"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model,name:hadir_chat.model_hadir_send_message_channel
+msgid "A channel to send through Hadir Chat"
+msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model,name:hadir_chat.model_hadir_send_message_template
+msgid "A WhatsApp template to send through Hadir Chat"
+msgstr ""

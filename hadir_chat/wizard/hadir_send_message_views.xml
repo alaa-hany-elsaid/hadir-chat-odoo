@@ -4,21 +4,37 @@
         <field name="name">hadir.send.message.form</field>
         <field name="model">hadir.send.message</field>
         <field name="arch" type="xml">
-            <form string="Send WhatsApp">
+            <form string="Send message">
                 <field name="paired" invisible="1"/>
-                <field name="send_is_template" invisible="1"/>
+                <field name="needs_template" invisible="1"/>
+                <field name="is_email" invisible="1"/>
+                <field name="template_inbox" invisible="1"/>
+                <field name="can_attach" invisible="1"/>
                 <group>
                     <field name="partner_id"/>
-                    <field name="phone" class="o_hadir_ltr"/>
-                    <field name="send_option" invisible="not paired"/>
+                    <field name="phone" class="o_hadir_ltr" invisible="paired"/>
+                    <field name="channel_id" invisible="not paired" options="{'no_create': True, 'no_open': True}"
+                           required="paired"/>
+                    <field name="channel_note" string=" " invisible="not paired or not channel_note" class="text-muted"/>
                     <field name="mode" widget="radio" invisible="paired"/>
-                    <field name="text" invisible="(paired and send_is_template) or (not paired and mode != 'text')"
-                           placeholder="Your message (within 24 hours of the customer's last message)"/>
-                    <field name="values_text" invisible="not paired or not send_is_template"/>
-                    <field name="attach_document" invisible="not paired"/>
+                    <field name="template_id" invisible="not paired or not needs_template" required="paired and needs_template"
+                           options="{'no_create': True, 'no_open': True}"/>
+                    <field name="values_text" invisible="not paired or not needs_template"/>
+                    <field name="subject" invisible="not paired or not is_email"/>
+                    <field name="text" invisible="(paired and needs_template) or (not paired and mode != 'text')"
+                           placeholder="Your message"/>
+                    <field name="attach_document" invisible="not paired or not can_attach"/>
                     <field name="template_name" invisible="paired or mode != 'template'"/>
                     <field name="template_language" invisible="paired or mode != 'template'"/>
                     <field name="template_params" invisible="paired or mode != 'template'"/>
+                </group>
+                <group string="Not available now" invisible="not paired or not unavailable_ids">
+                    <field name="unavailable_ids" nolabel="1" colspan="2" readonly="1">
+                        <list decoration-muted="1" create="0" delete="0">
+                            <field name="name"/>
+                            <field name="reason_text"/>
+                        </list>
+                    </field>
                 </group>
                 <footer>
                     <button name="action_send" type="object" string="Send" class="btn-primary"/>
