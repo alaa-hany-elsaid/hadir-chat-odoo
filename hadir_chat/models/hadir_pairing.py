@@ -28,6 +28,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tools import config
 
 from .hadir_client import HINT_TIMEOUT, HadirError, PairedClient, hadir_base, pair
+from .hadir_channels import reason_text
 from ..params import icp_get, icp_set
 
 _logger = logging.getLogger(__name__)
@@ -554,6 +555,9 @@ class HadirPairing(models.AbstractModel):
         try:
             answer = self.sudo()._client().request('POST', path, body)
         except HadirError as e:
+            if e.code == 'no_payment_route':
+                # Contract v5.4: which WhatsApp route is missing, in Hadir's words.
+                raise UserError(reason_text(self.env, e.field('reason'), e.field('reason_text'))) from None
             raise UserError(messages.get(e.code, _('Hadir Chat did not make the link (%s).', e.code or e.status))) from None
         title = _('Link for the customer to accept the quotation') if kind == 'accept' else _('Link for the customer to pay')
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
