@@ -1,0 +1,15 @@
+// Hadir Chat settings: web paths, phone numbers and keys are left-to-right
+// text, also in an Arabic (right-to-left) interface, so "/shop" never shows as
+// "shop/". rtl:ignore keeps Odoo's right-to-left stylesheet from flipping it.
+.o_hadir_ltr input,
+input.o_hadir_ltr {
+    direction: ltr #{"/*rtl:ignore*/"};
+    text-align: left #{"/*rtl:ignore*/"};
+}
+
+// Read-only values (a phone number shown as text): left-to-right inside, kept
+// at the start of the line.
+.o_hadir_ltr > span {
+    direction: ltr #{"/*rtl:ignore*/"};
+    unicode-bidi: isolate;
+}

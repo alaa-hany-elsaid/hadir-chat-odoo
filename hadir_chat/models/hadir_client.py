@@ -25,10 +25,11 @@ HINT_TIMEOUT = 5
 
 
 def hadir_base(url, test_url=None, suffix=''):
-    """Only Hadir's own https address: ENGINE_URL, or the one test address an
-    administrator put in the Odoo server's configuration file (hadir_chat_engine_url). Anything
-    else, typed in a form or sent as an argument, is refused, so no key leaves for another host."""
-    want = (url or ENGINE_URL + suffix).rstrip('/')
+    """Only Hadir's own https address: the one test address an administrator put in the Odoo
+    server's configuration file (hadir_chat_engine_url) when there is one, else ENGINE_URL.
+    Anything else, typed in a form or sent as an argument, is refused, so no key leaves for
+    another host."""
+    want = (url or (test_url.rstrip('/') if test_url else ENGINE_URL) + suffix).rstrip('/')
     allowed = {(ENGINE_URL + suffix).rstrip('/')}
     if test_url:
         allowed.add((test_url.rstrip('/') + suffix).rstrip('/'))
@@ -38,9 +39,10 @@ def hadir_base(url, test_url=None, suffix=''):
 
 
 class HadirError(Exception):
-    def __init__(self, status, code, message):
+    def __init__(self, status, code, message, details=None):
         super().__init__(message or code or f'HTTP {status}')
         self.status, self.code = status, code
+        self.details = details if isinstance(details, dict) else {}
 
 
 def sign(secret, timestamp, method, path, body):
@@ -121,6 +123,38 @@ class PairedClient:
         }
         return _send(method, url, headers, raw, transport, timeout)
 
+    def get_signed_answer(self, path, opener=None, timeout=TIMEOUT):
+        """A GET whose ANSWER Hadir signs (contract R9: website_config): `X-Hadir-Signature: sha256=<hex HMAC-SHA256(pairing
+        secret, raw body)>`. The answer is returned only when that signature is valid; anything else is a HadirError."""
+        url = f'{self.base}/{path.lstrip("/")}'
+        parts = urllib.parse.urlsplit(url)
+        signed_path = parts.path + (('?' + parts.query) if parts.query else '')
+        ts = str(int(time.time()))
+        headers = {'Accept': 'application/json', 'User-Agent': USER_AGENT, 'X-Hadir-Pairing': self.pairing_id,
+                   'X-Hadir-Timestamp': ts, 'X-Hadir-Signature': sign(self.secret, ts, 'GET', signed_path, '')}
+        if opener is None:
+            def opener(u, h, t):
+                req = urllib.request.Request(u, method='GET', headers=h)
+                try:
+                    with urllib.request.urlopen(req, timeout=t) as res:
+                        return res.status, res.read(), res.headers.get('X-Hadir-Signature', '')
+                except urllib.error.HTTPError as e:
+                    return e.code, e.read(), ''
+        try:
+            status, raw, signature = opener(url, headers, timeout)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            raise HadirError(0, 'unreachable', f'Hadir Chat could not be reached: {e.__class__.__name__}') from None
+        if status != 200:
+            try:
+                data = json.loads(raw or b'{}')
+            except ValueError:
+                data = {}
+            raise HadirError(status, data.get('error_code'), data.get('error_code'))
+        expected = 'sha256=' + hmac.new(self.secret.encode(), raw, hashlib.sha256).hexdigest()
+        if not (signature and hmac.compare_digest(signature, expected)):
+            raise HadirError(status, 'answer_unsigned', 'The answer from Hadir Chat was not signed with this pairing.')
+        return json.loads(raw)
+
 
 def pair(engine_url, payload, transport=None):
     """The one unsigned call: the pairing code is the credential."""
@@ -153,6 +187,7 @@ def _send(method, url, headers, raw, transport=None, timeout=TIMEOUT):
         except ValueError:
             data = {}
         err = data.get('error') if isinstance(data.get('error'), dict) else {}
-        raise HadirError(e.code, data.get('error_code') or err.get('code'), err.get('message') or data.get('error_code')) from None
+        raise HadirError(e.code, data.get('error_code') or err.get('code'), err.get('message') or data.get('error_code'),
+                         data.get('details')) from None
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise HadirError(0, 'unreachable', f'Hadir Chat could not be reached: {e.__class__.__name__}') from None
