@@ -485,12 +485,27 @@ class HadirPairing(models.AbstractModel):
                 'source': 'odoo', 'context': {}}
         if product:
             page['context'] = {'product_id': product.id, 'product_name': product.display_name}
-        secret = self._param('widget_identity_secret')
-        if user and not user._is_public() and partner and secret:
-            identifier = f'odoo-{self.env.cr.dbname}-{partner.id}'
-            page['user'] = {'identifier': identifier, 'identifier_hash': hmac.new(secret.encode(), identifier.encode(), hashlib.sha256).hexdigest(),
-                            'name': partner.name or '', 'email': partner.email or ''}
+        # Who the visitor is never goes in the page (a cached page would carry it to the next visitor): the chat asks
+        # this site's own uncached route after every page load (contract v6, owner 2027-01-02).
+        page['identityUrl'] = '/hadir_chat/identity'
         return page
+
+    @api.model
+    def _widget_identity(self, user):
+        """A signed-in portal / website user as contract v6's store customer: «odoo:<commercial partner id>», signed HERE
+        with the channel's identity secret (never sent to the browser). None for a visitor, or while the chat is off.
+        Name and email are for the team only; no phone number."""
+        params = self.env['ir.config_parameter'].sudo()
+        if icp_get(params, 'hadir_chat.widget_enabled') not in ('True', '1', True) or not self._is_paired():
+            return None
+        secret = self._param('widget_identity_secret')
+        if not user or user._is_public() or not secret:
+            return None
+        partner = user.partner_id.commercial_partner_id or user.partner_id
+        identifier = f'odoo:{partner.id}'
+        return {'identifier': identifier,
+                'identifier_hash': hmac.new(secret.encode(), identifier.encode(), hashlib.sha256).hexdigest(),
+                'name': user.partner_id.name or '', 'email': user.partner_id.email or ''}
 
     # ---------------------------------------------------------------- contract v4.2: who may send, from which record
     @api.model
