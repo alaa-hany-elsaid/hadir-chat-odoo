@@ -20,18 +20,60 @@
         return;
     }
     window.hadirSettings = Object.assign({}, window.hadirSettings, { locale: config.locale, position: config.dir === "rtl" ? "left" : "right" });
+    // Who the visitor is: asked after every page load, never in the page (contract v6). Signed out, or someone else
+    // on this browser: the chat identity is reset first.
+    var SIGNED = "hadir_chat_identity";
+    function remembered() {
+        try {
+            return window.localStorage.getItem(SIGNED) || "";
+        } catch (error) {
+            return "";
+        }
+    }
+    function remember(identifier) {
+        try {
+            if (identifier) {
+                window.localStorage.setItem(SIGNED, identifier);
+            } else {
+                window.localStorage.removeItem(SIGNED);
+            }
+        } catch (error) {
+            // Private mode: asked again on each page anyway.
+        }
+    }
+    function apply(hadir, user) {
+        var before = remembered();
+        var now = user && user.identifier && user.identifier_hash ? user.identifier : "";
+        if (before && before !== now && typeof hadir.reset === "function") {
+            hadir.reset();
+        }
+        if (now) {
+            hadir.setUser(now, { name: user.name, email: user.email || undefined, identifier_hash: user.identifier_hash });
+        }
+        remember(now);
+    }
+    function identify(hadir) {
+        if (!config.identityUrl || !window.fetch) {
+            return;
+        }
+        window
+            .fetch(config.identityUrl, { method: "POST", credentials: "same-origin", cache: "no-store" })
+            .then(function (response) {
+                return response.ok ? response.json() : { user: null };
+            })
+            .then(function (answer) {
+                apply(hadir, answer && answer.user);
+            })
+            .catch(function () {
+                // Offline or blocked: the chat works as for a visitor.
+            });
+    }
     window.addEventListener("hadir:ready", function () {
         var hadir = window.$hadir;
         if (!hadir) {
             return;
         }
-        if (config.user && config.user.identifier && config.user.identifier_hash) {
-            hadir.setUser(config.user.identifier, {
-                name: config.user.name,
-                email: config.user.email || undefined,
-                identifier_hash: config.user.identifier_hash,
-            });
-        }
+        identify(hadir);
         var attrs = { page_url: window.location.href, page_title: document.title, source: config.source || "odoo" };
         var ctx = config.context || {};
         ["product_id", "product_name"].forEach(function (key) {
