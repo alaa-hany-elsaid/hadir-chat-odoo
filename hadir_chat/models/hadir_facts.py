@@ -4,9 +4,10 @@
 - The company record: name, address, phone, email, website, the working hours of its resource calendar and the
   time zone → PUT /api/v1/hadir/odoo/company (Hadir's company profile; a field the merchant edited in Hadir is
   never overwritten there). Sent after pairing and whenever it changes (checked on every heartbeat).
-- The Website app's pages, when it is installed → POST /api/v1/hadir/odoo/knowledge/pages, at most 50 a call:
-  what changed since the last push, an unpublished, archived or deleted page as `deleted`. Hadir keeps each page
-  by its external_id and learns it again only when its text changed.
+- The Website app's pages, when it is installed → POST /api/v1/hadir/odoo/knowledge/pages, at most 50 a call.
+  Only a page EVERY visitor can open is learned (published, visibility «All», no group, no password, not scheduled
+  for later); any other page, a draft included, is sent as its id with `deleted` and never its text, and so is a
+  page that is deleted or stops being public. An edit in the website editor (it saves the view) sends the page again.
 - Products: nothing new; the product.product / stock.quant hints already have Hadir read them again.
 
 Hadir answers 404 until its side is live: nothing is marked sent then, and the next heartbeat tries again.
@@ -15,13 +16,14 @@ import hashlib
 import json
 import logging
 
-from odoo import api, models
+from odoo import api, fields, models
 from odoo.tools import html2plaintext
 
 _logger = logging.getLogger(__name__)
 
 PAGE_BATCH = 50
 PAGE_TEXT = 20000
+PAGE_BYTES = 1_500_000
 
 
 def _clock(hour):
@@ -87,27 +89,76 @@ class HadirPairingFacts(models.AbstractModel):
     def _website_pages(self):
         return self.env['website.page'] if 'website.page' in self.env else None
 
+    @staticmethod
+    def _first_field(record, *names):
+        """The first of `names` the record has (Odoo renamed groups_id to group_ids in 19)."""
+        for name in names:
+            if name in record._fields:
+                return record[name]
+        return None
+
+    @api.model
+    def _page_public(self, page):
+        """Only a page EVERY visitor can open is learned (owner, 2027-01-01): active, published, visibility «All»,
+        no group, no password, not scheduled for later, on the page and on its view. Anything else: its id only."""
+        if not page.active:
+            return False
+        if 'is_published' in page._fields and not page.is_published:
+            return False
+        view = page.view_id
+        for record in (page, view):
+            if not record:
+                continue
+            if self._first_field(record, 'visibility'):
+                return False  # 'connected', 'restricted_group' or 'password'
+            if self._first_field(record, 'group_ids', 'groups_id'):
+                return False
+        publish_at = self._first_field(page, 'date_publish')
+        return not (publish_at and publish_at > fields.Datetime.now())
+
     @api.model
     def _page_row(self, page):
         base = (page.website_id.domain or '') if 'website_id' in page._fields and page.website_id else ''
         if base and not base.startswith('http'):
             base = 'https://' + base
         base = (base or self.env['ir.config_parameter'].sudo().get_param('web.base.url') or '').rstrip('/')
-        published = page.is_published if 'is_published' in page._fields else True
+        row = {'external_id': 'website.page:%d' % page.id, 'url': base + (page.url or ''),
+               'updated_at': page.write_date.isoformat() if page.write_date else None}
+        if not self._page_public(page):
+            # Not for every visitor (or a draft): never its text, only that Hadir must forget it.
+            return dict(row, title='', body_text='', deleted=True)
         arch = page.view_id.arch_db if page.view_id else ''
-        return {
-            'external_id': 'website.page:%d' % page.id,
-            'url': base + (page.url or ''),
-            'title': page.name or '',
-            'body_text': html2plaintext(arch or '')[:PAGE_TEXT],
-            'updated_at': page.write_date.isoformat() if page.write_date else None,
-            'deleted': not (page.active and published),
-        }
+        return dict(row, title=page.name or '', body_text=html2plaintext(arch or '')[:PAGE_TEXT], deleted=False)
+
+    @api.model
+    def _gone_row(self, page_id):
+        return {'external_id': 'website.page:%d' % page_id, 'url': '', 'title': '', 'body_text': '', 'updated_at': None,
+                'deleted': True}
 
     @api.model
     def _send_pages(self, rows):
-        for start in range(0, len(rows), PAGE_BATCH):
-            self._client().request('POST', '/api/v1/hadir/odoo/knowledge/pages', {'pages': rows[start:start + PAGE_BATCH]})
+        """At most 50 rows and about 1.5 MB a call (Hadir takes 2 MB)."""
+        batch, size = [], 0
+        for row in rows:
+            weight = len(json.dumps(row, ensure_ascii=False).encode())
+            if batch and (len(batch) >= PAGE_BATCH or size + weight > PAGE_BYTES):
+                self._client().request('POST', '/api/v1/hadir/odoo/knowledge/pages', {'pages': batch})
+                batch, size = [], 0
+            batch.append(row)
+            size += weight
+        if batch:
+            self._client().request('POST', '/api/v1/hadir/odoo/knowledge/pages', {'pages': batch})
+
+    @api.model
+    def _send_now(self, rows):
+        """A page that changed in the editor, lost its public visibility or was deleted: told at once (best effort;
+        the heartbeat's scan catches what this misses)."""
+        if not rows or not self._is_paired():
+            return
+        try:
+            self._send_pages(rows)
+        except Exception as e:  # noqa: BLE001 -- Hadir not ready or unreachable: the heartbeat's scan sends it later
+            _logger.info('Hadir Chat: changed pages not sent yet (%s)', type(e).__name__)
 
     @api.model
     def _push_pages(self):
@@ -115,7 +166,11 @@ class HadirPairingFacts(models.AbstractModel):
         if Page is None or not self._is_paired():
             return 0
         since = self._param('pages_pushed_at')
+        now = fields.Datetime.now()
         domain = [('write_date', '>', since)] if since else []
+        if since and 'date_publish' in Page._fields:
+            # A page scheduled earlier that became public since the last push, without any write.
+            domain = ['|'] + domain + ['&', ('date_publish', '>', since), ('date_publish', '<=', now)]
         pages = Page.sudo().with_context(active_test=False).search(domain, order='write_date, id', limit=500)
         if not pages:
             return 0
@@ -124,7 +179,7 @@ class HadirPairingFacts(models.AbstractModel):
         except Exception as e:  # noqa: BLE001 -- Hadir not ready or unreachable: the next heartbeat tries again
             _logger.info('Hadir Chat: website pages not sent yet (%s)', type(e).__name__)
             return 0
-        self._set('pages_pushed_at', max(pages.mapped('write_date')).strftime('%Y-%m-%d %H:%M:%S'))
+        self._set('pages_pushed_at', max(pages.mapped('write_date') + [now]).strftime('%Y-%m-%d %H:%M:%S'))
         return len(pages)
 
     @api.model
@@ -155,4 +210,39 @@ class HadirResCompany(models.Model):
         result = super().write(vals)
         if set(vals) & {'name', 'street', 'street2', 'city', 'state_id', 'country_id', 'phone', 'email', 'website', 'resource_calendar_id'}:
             self.env['hadir.pairing'].sudo()._push_company()
+        return result
+
+
+class HadirWebsitePage(models.Model):
+    _inherit = 'website.page'
+
+    def write(self, vals):
+        result = super().write(vals)
+        watched = {'is_published', 'website_published', 'active', 'visibility', 'visibility_password', 'group_ids', 'groups_id',
+                   'date_publish', 'url', 'name'}
+        if set(vals) & watched:
+            pairing = self.env['hadir.pairing'].sudo()
+            pairing._send_now([pairing._page_row(page) for page in self.sudo().with_context(active_test=False)])
+        return result
+
+    def unlink(self):
+        ids = self.ids
+        result = super().unlink()
+        pairing = self.env['hadir.pairing'].sudo()
+        pairing._send_now([pairing._gone_row(page_id) for page_id in ids])
+        return result
+
+
+class HadirIrUiView(models.Model):
+    _inherit = 'ir.ui.view'
+
+    def write(self, vals):
+        """The website editor saves the page's view (its arch), not the website.page: the page is sent again."""
+        result = super().write(vals)
+        if set(vals) & {'arch', 'arch_db', 'arch_base', 'arch_fs', 'visibility', 'group_ids', 'groups_id', 'active'} \
+                and 'website.page' in self.env:
+            pages = self.env['website.page'].sudo().with_context(active_test=False).search([('view_id', 'in', self.ids)])
+            if pages:
+                pairing = self.env['hadir.pairing'].sudo()
+                pairing._send_now([pairing._page_row(page) for page in pages])
         return result
