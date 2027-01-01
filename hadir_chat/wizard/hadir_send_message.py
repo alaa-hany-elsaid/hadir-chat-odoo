@@ -245,7 +245,7 @@ class HadirSendMessage(models.TransientModel):
         if e.code == 'channel_unavailable':
             return _('This channel cannot send now: %s', reason_text(self.env, e.field('reason')))
         if e.code == 'no_channel':
-            why = [reason_text(self.env, r.get('reason')) for r in (e.field('reasons') or []) if isinstance(r, dict)]
+            why = [reason_text(self.env, r.get('reason'), r.get('reason_text')) for r in (e.field('reasons') or []) if isinstance(r, dict)]
             return _('No channel can reach this customer now: %s', '; '.join(dict.fromkeys(w for w in why if w)) or '-')
         if e.code == 'plan_locked':
             return reason_text(self.env, 'plan_locked')
