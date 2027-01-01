@@ -111,8 +111,8 @@ class HadirPairingFacts(models.AbstractModel):
         for record in (page, view):
             if not record:
                 continue
-            if self._first_field(record, 'visibility'):
-                return False  # 'connected', 'restricted_group' or 'password'
+            if self._first_field(record, 'visibility') not in (None, False, '', 'public'):
+                return False  # 'connected', 'restricted_group' or 'password' (Odoo 20 names «All» 'public')
             if self._first_field(record, 'group_ids', 'groups_id'):
                 return False
         publish_at = self._first_field(page, 'date_publish')
