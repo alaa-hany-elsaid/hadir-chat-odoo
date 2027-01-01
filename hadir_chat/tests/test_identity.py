@@ -25,7 +25,9 @@ class TestHadirIdentity(TransactionCase):
         icp_set(params, 'hadir_chat.widget_inbox_id', '7')
         self.pairing._set_cached('widget_identity_secret', SECRET)
         Pairing = type(self.pairing)
-        for name, value in (('_is_paired', lambda _self: True), ('_website_config', lambda _self, inbox_id=None: CONFIG)):
+        # Paired for the chat; the record hooks' hints to Hadir are not part of these tests.
+        for name, value in (('_is_paired', lambda _self: True), ('_website_config', lambda _self, inbox_id=None: CONFIG),
+                            ('_hint', lambda _self, *_a, **_k: None)):
             p = patch.object(Pairing, name, value)
             p.start()
             self.addCleanup(p.stop)
