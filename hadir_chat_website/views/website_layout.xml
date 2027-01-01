@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Hadir Chat on every website page, only when an administrator turned it on (Settings, Hadir Chat). The script
+         loads from Hadir Chat's own https address; nothing is loaded or sent while it is off or unpaired. -->
+    <template id="hadir_chat_widget" inherit_id="website.layout" name="Hadir Chat live chat">
+        <xpath expr="//body" position="inside">
+            <t t-set="hadir_page_json" t-value="website.hadir_chat_page_json(main_object) if website else ''"/>
+            <t t-if="hadir_page_json">
+                <div id="hadir_chat_page" hidden="hidden" t-att-data-config="hadir_page_json"/>
+            </t>
+        </xpath>
+    </template>
+</odoo>

@@ -7,6 +7,13 @@ value as set_param(key, False) did, so the module keeps one behaviour on 16 to 2
 """
 
 
+import logging
+
+import psycopg2
+
+_logger = logging.getLogger(__name__)
+
+
 def icp_get(params, key, default=''):
     """The parameter's stored text, or default. `params` is env['ir.config_parameter'] (sudo as needed)."""
     if hasattr(params, 'get_str'):
@@ -15,7 +22,16 @@ def icp_get(params, key, default=''):
 
 
 def icp_set(params, key, value):
-    """Store value as text; a falsy value clears the parameter."""
-    if hasattr(params, 'set_str'):
-        return params.set_str(key, value or False)
-    return params.set_param(key, value or False)
+    """Store value as text; a falsy value clears the parameter.
+
+    Under a savepoint: two transactions that create the same new parameter at once (the heartbeat cron beside a
+    request, two requests filling one cache) both insert it, and the second hit the unique key and aborted its whole
+    transaction (found on Odoo 20, final round). The one that loses keeps the other's value this time, says so in the
+    log, and writes again on its next run."""
+    setter = params.set_str if hasattr(params, 'set_str') else params.set_param
+    try:
+        with params.env.cr.savepoint():
+            return setter(key, value or False)
+    except psycopg2.IntegrityError:
+        _logger.info('Hadir Chat: %s was created by another transaction at the same moment; kept that value.', key)
+        return False

@@ -5,14 +5,20 @@
         <field name="model">hadir.send.message</field>
         <field name="arch" type="xml">
             <form string="Send WhatsApp">
+                <field name="paired" invisible="1"/>
+                <field name="send_is_template" invisible="1"/>
                 <group>
                     <field name="partner_id"/>
-                    <field name="phone"/>
-                    <field name="mode" widget="radio"/>
-                    <field name="text" invisible="mode != 'text'"/>
-                    <field name="template_name" invisible="mode != 'template'"/>
-                    <field name="template_language" invisible="mode != 'template'"/>
-                    <field name="template_params" invisible="mode != 'template'"/>
+                    <field name="phone" class="o_hadir_ltr"/>
+                    <field name="send_option" invisible="not paired"/>
+                    <field name="mode" widget="radio" invisible="paired"/>
+                    <field name="text" invisible="(paired and send_is_template) or (not paired and mode != 'text')"
+                           placeholder="Your message (within 24 hours of the customer's last message)"/>
+                    <field name="values_text" invisible="not paired or not send_is_template"/>
+                    <field name="attach_document" invisible="not paired"/>
+                    <field name="template_name" invisible="paired or mode != 'template'"/>
+                    <field name="template_language" invisible="paired or mode != 'template'"/>
+                    <field name="template_params" invisible="paired or mode != 'template'"/>
                 </group>
                 <footer>
                     <button name="action_send" type="object" string="Send" class="btn-primary"/>
