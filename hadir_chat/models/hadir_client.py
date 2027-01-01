@@ -39,10 +39,16 @@ def hadir_base(url, test_url=None, suffix=''):
 
 
 class HadirError(Exception):
-    def __init__(self, status, code, message, details=None):
+    def __init__(self, status, code, message, details=None, body=None):
         super().__init__(message or code or f'HTTP {status}')
         self.status, self.code = status, code
         self.details = details if isinstance(details, dict) else {}
+        # The whole error answer: contract v5 puts reason / reasons / reason_text next to the code.
+        self.body = body if isinstance(body, dict) else {}
+
+    def field(self, name):
+        """A value of the error answer, from `details` or the answer itself."""
+        return self.details.get(name, self.body.get(name))
 
 
 def sign(secret, timestamp, method, path, body):
@@ -188,6 +194,6 @@ def _send(method, url, headers, raw, transport=None, timeout=TIMEOUT):
             data = {}
         err = data.get('error') if isinstance(data.get('error'), dict) else {}
         raise HadirError(e.code, data.get('error_code') or err.get('code'), err.get('message') or data.get('error_code'),
-                         data.get('details')) from None
+                         data.get('details'), body={**data, **err}) from None
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise HadirError(0, 'unreachable', f'Hadir Chat could not be reached: {e.__class__.__name__}') from None

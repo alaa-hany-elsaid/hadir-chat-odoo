@@ -4,21 +4,38 @@
         <field name="name">hadir.send.message.form</field>
         <field name="model">hadir.send.message</field>
         <field name="arch" type="xml">
-            <form string="Send WhatsApp">
+            <form string="Send message">
                 <field name="paired" invisible="1"/>
-                <field name="send_is_template" invisible="1"/>
+                <field name="needs_template" invisible="1"/>
+                <field name="is_email" invisible="1"/>
+                <field name="template_inbox" invisible="1"/>
+                <field name="can_attach" invisible="1"/>
                 <group>
                     <field name="partner_id"/>
-                    <field name="phone" class="o_hadir_ltr"/>
-                    <field name="send_option" attrs="{'invisible': [('paired', '=', False)]}"/>
+                    <field name="phone" class="o_hadir_ltr" attrs="{'invisible': [('paired', '=', True)]}"/>
+                    <field name="channel_id" options="{'no_create': True, 'no_open': True}"
+                           attrs="{'invisible': [('paired', '=', False)], 'required': [('paired', '=', True)]}"/>
+                    <field name="channel_note" string=" " class="text-muted"
+                           attrs="{'invisible': ['|', ('paired', '=', False), ('channel_note', '=', False)]}"/>
                     <field name="mode" widget="radio" attrs="{'invisible': [('paired', '=', True)]}"/>
-                    <field name="text" attrs="{'invisible': ['|', '&amp;', ('paired', '=', True), ('send_is_template', '=', True), '&amp;', ('paired', '=', False), ('mode', '!=', 'text')]}"
-                           placeholder="Your message (within 24 hours of the customer's last message)"/>
-                    <field name="values_text" attrs="{'invisible': ['|', ('paired', '=', False), ('send_is_template', '=', False)]}"/>
-                    <field name="attach_document" attrs="{'invisible': [('paired', '=', False)]}"/>
+                    <field name="template_id" options="{'no_create': True, 'no_open': True}"
+                           attrs="{'invisible': ['|', ('paired', '=', False), ('needs_template', '=', False)], 'required': [('paired', '=', True), ('needs_template', '=', True)]}"/>
+                    <field name="values_text" attrs="{'invisible': ['|', ('paired', '=', False), ('needs_template', '=', False)]}"/>
+                    <field name="subject" attrs="{'invisible': ['|', ('paired', '=', False), ('is_email', '=', False)]}"/>
+                    <field name="text" placeholder="Your message"
+                           attrs="{'invisible': ['|', '&amp;', ('paired', '=', True), ('needs_template', '=', True), '&amp;', ('paired', '=', False), ('mode', '!=', 'text')]}"/>
+                    <field name="attach_document" attrs="{'invisible': ['|', ('paired', '=', False), ('can_attach', '=', False)]}"/>
                     <field name="template_name" attrs="{'invisible': ['|', ('paired', '=', True), ('mode', '!=', 'template')]}"/>
                     <field name="template_language" attrs="{'invisible': ['|', ('paired', '=', True), ('mode', '!=', 'template')]}"/>
                     <field name="template_params" attrs="{'invisible': ['|', ('paired', '=', True), ('mode', '!=', 'template')]}"/>
+                </group>
+                <group string="Not available now" attrs="{'invisible': ['|', ('paired', '=', False), ('unavailable_ids', '=', [])]}">
+                    <field name="unavailable_ids" nolabel="1" colspan="2" readonly="1">
+                        <tree decoration-muted="1" create="0" delete="0">
+                            <field name="name"/>
+                            <field name="reason_text"/>
+                        </tree>
+                    </field>
                 </group>
                 <footer>
                     <button name="action_send" type="object" string="Send" class="btn-primary"/>
