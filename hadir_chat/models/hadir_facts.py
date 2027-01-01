@@ -19,6 +19,8 @@ import logging
 from odoo import api, fields, models
 from odoo.tools import html2plaintext
 
+from ..params import icp_get
+
 _logger = logging.getLogger(__name__)
 
 PAGE_BATCH = 50
@@ -121,7 +123,7 @@ class HadirPairingFacts(models.AbstractModel):
         base = (page.website_id.domain or '') if 'website_id' in page._fields and page.website_id else ''
         if base and not base.startswith('http'):
             base = 'https://' + base
-        base = (base or self.env['ir.config_parameter'].sudo().get_param('web.base.url') or '').rstrip('/')
+        base = (base or icp_get(self.env['ir.config_parameter'].sudo(), 'web.base.url') or '').rstrip('/')
         row = {'external_id': 'website.page:%d' % page.id, 'url': base + (page.url or ''),
                'updated_at': page.write_date.isoformat() if page.write_date else None}
         if not self._page_public(page):
