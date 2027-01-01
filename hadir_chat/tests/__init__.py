@@ -2,3 +2,4 @@
 from . import test_pair_and_send
 from . import test_facts
 from . import test_money
+from . import test_send_message
