@@ -12,3 +12,4 @@ jobs:
       - run: python3 -m py_compile hadir_chat/models/*.py hadir_chat/wizard/*.py
       - run: python3 tools/test_client.py
       - run: python3 tools/check_description.py
+      - run: python3 tools/check_po.py
