@@ -50,7 +50,9 @@ class TestSendMessage(TransactionCase):
         field = 'user_ids' if 'user_ids' in group._fields else 'users'
         group.write({field: [(4, self.env.user.id)]})
         Pairing = type(self.env['hadir.pairing'])
-        for name, value in (('_is_paired', lambda _self: True), ('_check_send', lambda _self, _record: {})):
+        # Paired for the dialog; the record hooks' hints to Hadir are not part of these tests.
+        for name, value in (('_is_paired', lambda _self: True), ('_check_send', lambda _self, _record: {}),
+                            ('_hint', lambda _self, *_a, **_k: None)):
             p = patch.object(Pairing, name, value)
             p.start()
             self.addCleanup(p.stop)
