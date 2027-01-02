@@ -3,7 +3,7 @@
 own bot (a non-accountant user), with the invoice open again. Made-up data only."""
 from odoo.tests.common import TransactionCase, tagged
 
-from ..models.hadir_money import _reversals, record_payment
+from ..models.hadir_money import HadirRefused, _reversals, record_payment
 from ..params import icp_set
 
 
@@ -60,3 +60,24 @@ class TestUndoAnyPayment(TransactionCase):
         self.assertEqual(len(reversals), 1)
         invoice.invalidate_recordset()
         self.assertAlmostEqual(invoice.amount_residual, 100.0, 2)
+
+    def test_a_reversed_payment_counts_as_undone(self):
+        """Owner, 2027-01-02: a payment Odoo refused to cancel and Hadir reversed is undone: recording it again under the
+        same reference answers cancelled_before, and it is no longer a live customer document."""
+        from unittest.mock import patch
+        from odoo.exceptions import UserError
+        invoice = self._invoice()
+        answer = record_payment(self.env, invoice.id, 10000, currency_digits=2, external_ref='HADIR-UNDO-AGAIN')
+        payment = self.env['account.payment'].browse(int(answer['payment_id']))
+        hints = []
+        refuse = patch.object(type(payment), '_hadir_cancel_in_place',
+                              lambda _self: (_ for _ in ()).throw(UserError('Odoo refuses to cancel this entry.')))
+        hint = patch.object(type(self.env['hadir.pairing']), '_hint', lambda _self, model, what, records: hints.append((model, what, records.ids)))
+        with refuse, hint:
+            self.assertEqual(payment.with_user(self.bot).hadir_cancel(), {payment.id: 'reversed'})
+        self.assertIn(('account.payment', 'cancelled', [payment.id]), hints)
+        with self.assertRaises(HadirRefused) as refused:
+            record_payment(self.env, invoice.id, 10000, currency_digits=2, external_ref='HADIR-UNDO-AGAIN')
+        self.assertEqual(refused.exception.code, 'cancelled_before')
+        self.assertFalse(self.env['hadir.pairing']._customer_document(payment))
+
