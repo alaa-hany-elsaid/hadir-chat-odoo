@@ -1550,3 +1550,9 @@ msgstr ""
 #: model:ir.model,name:hadir_chat.model_hadir_send_message_template
 msgid "A WhatsApp template to send through Hadir Chat"
 msgstr ""
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_money.py:0
+msgid "Reversed by Hadir Chat (Odoo does not let this payment be cancelled)."
+msgstr ""
