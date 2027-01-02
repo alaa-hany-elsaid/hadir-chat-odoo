@@ -42,14 +42,25 @@ def _iso(value):
 
 
 # ---------------------------------------------------------------- the tools (§4)
+CUSTOMERS = ['|', ('customer_rank', '>', 0), ('commercial_partner_id.customer_rank', '>', 0)]
+
+
+def _customers_only(partners):
+    """Customers only (owner, 2027-01-02): a contact that is a customer, or a person of one; never a supplier, an
+    employee or an Odoo user of the company itself."""
+    return partners.filtered(lambda p: (p.customer_rank > 0 or p.commercial_partner_id.customer_rank > 0)
+                             and not p.user_ids.filtered(lambda u: not u.share))
+
+
 def _partners(env, args):
     q = (args.get('query') or '').strip()
     domain = ['|', '|', ('name', 'ilike', q), ('email', 'ilike', q), ('phone', 'ilike', q)] if q else []
-    return [{'id': p.id, 'name': p.name, 'email': p.email, 'phone': p.phone} for p in env['res.partner'].search(domain, limit=20)]
+    found = _customers_only(env['res.partner'].search(domain + CUSTOMERS, limit=60))[:20]
+    return [{'id': p.id, 'name': p.name, 'email': p.email, 'phone': p.phone} for p in found]
 
 
 def _partner_summary(env, args):
-    p = env['res.partner'].browse(int(args['partner_id'])).exists()
+    p = _customers_only(env['res.partner'].browse(int(args['partner_id'])).exists())
     if not p:
         return {'error': 'not_found'}
     cur = p.company_id.currency_id or env.company.currency_id
