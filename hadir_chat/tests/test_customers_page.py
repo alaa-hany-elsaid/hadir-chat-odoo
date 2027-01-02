@@ -33,6 +33,7 @@ class TestCustomersPage(TransactionCase):
             answer = Page.hadir_customers_page(cursor=cursor, limit=limit, updated_since=self.since)
             seen += answer['customers']
             pages += 1
+            self.assertLess(pages, 500, 'the pages end')
             cursor = answer['next_cursor']
             if not cursor:
                 return seen, pages
