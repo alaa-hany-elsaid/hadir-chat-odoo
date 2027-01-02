@@ -80,4 +80,5 @@ class HadirCustomersPage(models.Model):
             })
         last = page[-1:] if more else None
         return {'customers': customers,
-                'next_cursor': '%s|%d' % (_iso(last.write_date), last.id) if last else None}
+                # The exact time, microseconds kept: a rounded one would match the same customers again.
+                'next_cursor': '%s|%d' % (last.write_date.isoformat(), last.id) if last else None}
