@@ -44,6 +44,16 @@ class TestStaffWrites(TransactionCase):
         answer = m._record_payment(self.env(user=self.bot.id), dict(args))
         self.assertFalse(answer['duplicate'])
         self.assertIn(NOTE, ' '.join(self.invoice.message_ids.mapped('body')))
+        # The «حاضر AI» user only reads: refused even with writing on.
+        ai = self.pairing._ai_user()
+        with self.assertRaises(m.ToolRefused) as refused:
+            m._record_payment(self.env(user=ai.id), dict(args, idempotency_key='sw-ai'))
+        self.assertEqual(refused.exception.code, 'not_allowed')
+        # A normal employee still needs Billing.
+        with self.assertRaises(m.ToolRefused) as refused:
+            m._record_payment(self.env(user=self.employee.id), dict(args, idempotency_key='sw-emp'))
+        self.assertEqual(refused.exception.code, 'not_allowed')
+        self.assertIn('Invoicing', str(refused.exception))
 
     def test_a_follow_up_goes_to_the_employees_own_odoo_user(self):
         args = {'res_model': 'res.partner', 'res_id': self.partner.id, 'summary': 'Call back', 'date_deadline': '2027-02-01',
