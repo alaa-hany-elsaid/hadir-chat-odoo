@@ -5,6 +5,8 @@ shop page to take it from, so the module hands it over. Only the image: never a 
 import base64
 
 from odoo import _, api, models
+from lxml import etree, html as lxml_html
+
 from odoo.tools import html2plaintext
 from odoo.exceptions import AccessError
 
@@ -36,10 +38,24 @@ def _storable(template):
     return getattr(template, 'detailed_type', getattr(template, 'type', '')) == 'product'
 
 
+def _plain(html_text):
+    """The words of an HTML field, nothing else (html2plaintext would add * and [links] for a customer to read)."""
+    if not html_text or not str(html_text).strip():
+        return ''
+    try:
+        return lxml_html.fromstring(str(html_text)).text_content()
+    except (ValueError, etree.ParserError):
+        return html2plaintext(str(html_text))
+
+
 def _description(template):
-    text = template.description_sale or ''
-    if not text.strip() and 'website_description' in template._fields:
-        text = html2plaintext(template.website_description or '')
+    """What a customer may read: the website description first (description_ecommerce from Odoo 17, website_description
+    on 16), then the sale description. NEVER `description`: in Odoo that is «Internal Notes», for staff only (owner,
+    2027-01-02)."""
+    website = 'description_ecommerce' if 'description_ecommerce' in template._fields else 'website_description'
+    text = _plain(template[website]) if website in template._fields else ''
+    if not text.strip():
+        text = template.description_sale or ''
     return ' '.join(str(text).split())[:2000]
 
 
@@ -131,7 +147,8 @@ class ProductTemplate(models.Model):
         """What «حاضر AI» says about sizes, colours and stock (contract v6.9, owner 2027-01-02), read-only:
         {"<template_id>": {description, options: [{name, values}], variants: [{id, values: {option: value}, price,
         currency, stock, sku}]}}. At most 50 templates and 200 variants each; a template that is missing, archived or
-        not for sale is left out. description: the sale description, else the website one, as plain text (≤ 2000).
+        not for sale is left out. description: the website description, else the sale one, as plain text (≤ 2000);
+        never the «Internal Notes» (`description`).
         price: the variant's sale price with its extras, in the company currency, as text; stock: on hand, or None
         when Odoo does not count it. Never a cost or a buying price. Hadir's AI or automation user only."""
         user = self.env.user
