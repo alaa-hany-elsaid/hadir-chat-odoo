@@ -3,6 +3,7 @@
 page itself (a cached page would carry it to the next visitor). Made-up data only."""
 import hashlib
 import hmac
+from urllib.parse import quote
 from unittest.mock import patch
 
 from odoo.tests.common import TransactionCase, tagged
@@ -44,7 +45,7 @@ class TestHadirIdentity(TransactionCase):
 
     def test_a_signed_in_customer_is_signed_with_the_commercial_partner(self):
         answer = self.pairing._widget_identity(self.portal)
-        identifier = f'odoo:{self.company.id}'
+        identifier = f'odoo:{quote(self.env.cr.dbname, safe="")}:{self.company.id}:{self.partner.id}'
         self.assertEqual(answer['identifier'], identifier)
         self.assertEqual(answer['identifier_hash'], hmac.new(SECRET.encode(), identifier.encode(), hashlib.sha256).hexdigest())
         self.assertNotIn('phone_number', answer)
@@ -65,3 +66,13 @@ class TestHadirIdentity(TransactionCase):
         self.assertEqual(page['identityUrl'], '/hadir_chat/identity')
         self.assertNotIn('buyer@example.com', str(page))
         self.assertNotIn(SECRET, str(page))
+
+    def test_two_people_of_one_company_are_two_customers(self):
+        colleague = self.env['res.partner'].create({'name': 'Test Colleague (made up)', 'parent_id': self.company.id})
+        other = self.env['res.users'].create({'name': 'Test Colleague (made up)', 'login': 'colleague-hadir-test',
+                                              'partner_id': colleague.id,
+                                              self._groups_field(): [(6, 0, [self.env.ref('base.group_portal').id])]})
+        mine, theirs = self.pairing._widget_identity(self.portal), self.pairing._widget_identity(other)
+        self.assertNotEqual(mine['identifier'], theirs['identifier'])
+        self.assertEqual(mine['identifier'].split(':')[2], theirs['identifier'].split(':')[2], 'the same company part')
+        self.assertNotEqual(mine['identifier_hash'], theirs['identifier_hash'])
