@@ -43,3 +43,16 @@ class TestProductDetails(TransactionCase):
             groups: [(6, 0, [self.env.ref('base.group_user').id])]})
         with self.assertRaises(AccessError):
             self.env['product.template'].with_user(someone).hadir_product_details([self.template.id])
+
+    def test_internal_notes_never_reach_a_customer(self):
+        Template = self.env['product.template']
+        website = 'description_ecommerce' if 'description_ecommerce' in Template._fields else 'website_description'
+        self.template.description = '<p>INTERNAL-ONLY cost note (made up)</p>'
+        answer = Template.with_user(self.bot).hadir_product_details([self.template.id])[str(self.template.id)]
+        self.assertNotIn('INTERNAL-ONLY', str(answer))
+        self.assertEqual(answer['description'], 'Soft crepe, black', 'the sale description when there is no website one')
+        if website in Template._fields:
+            self.template[website] = '<p>Shown on the <b>shop</b> page</p>'
+            answer = Template.with_user(self.bot).hadir_product_details([self.template.id])[str(self.template.id)]
+            self.assertEqual(answer['description'], 'Shown on the shop page', 'the website description comes first')
+            self.assertNotIn('INTERNAL-ONLY', str(answer))
