@@ -527,7 +527,9 @@ class HadirPairing(models.AbstractModel):
         if model == 'account.payment':
             # hadir_money.PAID_STATES: 'posted' on 16-17, in_process / paid on 18-19, paid / reconciled on 20.
             from .hadir_money import PAID_STATES
-            return record.state in PAID_STATES and record.payment_type == 'inbound' and record.partner_type == 'customer'
+            # A payment reversed because Odoo would not cancel it is undone, not a live customer document.
+            return (record.state in PAID_STATES and record.payment_type == 'inbound' and record.partner_type == 'customer'
+                    and not record._hadir_reversed())
         return False
 
     @api.model
