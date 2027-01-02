@@ -14,7 +14,7 @@ Public methods (JSON-2 callable, the module's technical users only):
 The staff tool odoo.record_payment (v2) uses record_payment() below as well.
 """
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 HADIR_PREFIX = 'HADIR-'
 PAYMENT_RIGHTS = ('order_mark_paid', 'payment_record', 'bank_payments', 'erp_write', 'payment_links')
@@ -235,22 +235,60 @@ class AccountMove(models.Model):
         return out
 
 
+def _reversals(move):
+    """The entries that reverse the move (reversal_move_id on Odoo 16/17, reversal_move_ids from 18)."""
+    if not move:
+        return move
+    name = 'reversal_move_ids' if 'reversal_move_ids' in move._fields else 'reversal_move_id'
+    return move[name]
+
+
 class AccountPayment(models.Model):
     _inherit = 'account.payment'
 
     def hadir_cancel(self):
-        """Cancel Hadir's own payments (memo/ref HADIR-…) only; the merchant cancels any other in Odoo."""
+        """Undo Hadir's own payments (memo/ref HADIR-…) only; the merchant undoes any other in Odoo. Each one is cancelled
+        in place, or, when Odoo refuses that (an entry that is not the last of its sequence, a locked or hashed journal),
+        reversed: a reverse entry on today's date, reconciled, so the invoice is open again (owner, 2027-01-02).
+        {payment_id: "cancelled" | "reversed"}; asking again for one already undone changes nothing."""
         check_caller(self.env, 'payment_cancel_own')
         _can_read(self)
         memo = _payment_memo_field(self)
         for payment in self:
             if not (payment[memo] or '').startswith(HADIR_PREFIX):
                 raise HadirRefused('not_own_payment', f'{payment.name} was not made by Hadir.')
-        sudo = self.sudo()
-        sudo.filtered(lambda p: p.state != 'draft').action_draft()
-        sudo.action_cancel()
         author = self.env.user.partner_id.id
-        for payment in sudo:
+        out = {}
+        for payment in self.sudo():
+            if payment._hadir_reversed():
+                out[payment.id] = 'reversed'
+                continue
+            if payment.state in ('cancel', 'canceled'):
+                out[payment.id] = 'cancelled'
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    payment._hadir_cancel_in_place()
+                out[payment.id], note = 'cancelled', _('Cancelled by Hadir Chat.')
+            except (UserError, ValidationError):
+                payment._hadir_reverse()
+                out[payment.id], note = 'reversed', _('Reversed by Hadir Chat (Odoo does not let this payment be cancelled).')
             # The automation user may read payments, not write them: the note is posted as superuser in its name.
-            payment.message_post(body=_('Cancelled by Hadir Chat.'), subtype_xmlid='mail.mt_note', author_id=author)
-        return {p.id: 'cancelled' for p in self}
+            payment.message_post(body=note, subtype_xmlid='mail.mt_note', author_id=author)
+        return out
+
+    def _hadir_cancel_in_place(self):
+        # Odoo 16/17 cancel a draft payment without deleting its entry.
+        self.filtered(lambda p: p.state != 'draft').action_draft()
+        self.action_cancel()
+
+    def _hadir_reversed(self):
+        return bool(_reversals(self.move_id).filtered(lambda m: m.state == 'posted'))
+
+    def _hadir_reverse(self):
+        move = self.move_id
+        if not move or move.state != 'posted':
+            raise HadirRefused('not_postable', f'{self.name} cannot be reversed.')
+        date = fields.Date.context_today(self)
+        _lock_check(move, date)
+        move._reverse_moves([{'ref': _('Reversal of: %s', move.name), 'date': date}], cancel=True)
