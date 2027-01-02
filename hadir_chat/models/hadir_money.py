@@ -126,11 +126,12 @@ def record_payment(env, invoice_id, amount_minor, currency=None, journal_id=None
     if external_ref:
         external_ref = str(external_ref)[:64]
         found = Payment.search([(memo, '=', external_ref), ('company_id', '=', invoice.company_id.id)], order='id desc')
-        live = found.filtered(lambda pay: pay.state in PAID_STATES)
+        live = found.filtered(lambda pay: pay.state in PAID_STATES and not pay._hadir_reversed())
         if live:
             return _answer(invoice, live[:1], True, digits)
         if found:
-            # The merchant cancelled (or reset) our payment on purpose: never booked again under the same reference.
+            # The merchant cancelled (or reset) our payment on purpose, or Hadir undid it (cancelled, or reversed when Odoo
+            # would not cancel it): never booked again under the same reference (owner, 2027-01-02).
             raise HadirRefused('cancelled_before', 'The payment with this reference was cancelled in Odoo.')
     amount = int(amount_minor) / 10 ** digits
     half = 10 ** -digits / 2
@@ -293,3 +294,5 @@ class AccountPayment(models.Model):
         date = fields.Date.context_today(self)
         _lock_check(move, date)
         move._reverse_moves([{'ref': _('Reversal of: %s', move.name), 'date': date}], cancel=True)
+        # A reversed payment is undone for Hadir as a cancelled one is (owner, 2027-01-02).
+        self.env['hadir.pairing']._hint('account.payment', 'cancelled', self._hadir_customer())
