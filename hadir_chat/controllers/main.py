@@ -147,7 +147,7 @@ def _cancel(env, args):
     o = env['sale.order'].browse(int(args['order_id'])).exists()
     o.with_context(disable_cancel_warning=True)._action_cancel()
     if args.get('reason'):
-        o.message_post(body=args['reason'])
+        _post(o, str(args['reason'])[:500])
     _note(o, args)
     return {'id': o.id, 'state': o.state}
 
@@ -169,7 +169,7 @@ def _log_note(env, args):
     rec = env[args['res_model']].browse(int(args['res_id'])).exists()
     # The employee's name with the note itself (one message, not two).
     body = str(args['body']) + (f"\n\n{str(args['note'])[:500]}" if args.get('note') else '')
-    msg = rec.message_post(body=body, message_type='comment', subtype_xmlid='mail.mt_note')
+    msg = _post(rec, body)
     return {'id': msg.id}
 
 
@@ -183,6 +183,10 @@ def _schedule(env, args):
         if not staff or not staff.active or staff.share or staff.id in _pairing(env)._technical_ids():
             raise ToolRefused('no_linked_user', 'Link your Hadir account to your Odoo user first: the follow-up is assigned to that user.')
         user_id = staff.id
+    if not env.user.partner_id.email:
+        # Odoo e-mails the assignee from the caller; Hadir's user has no address (Odoo 16-18 refuse the e-mail). The
+        # follow-up still shows in the employee's activities.
+        rec = rec.with_context(mail_activity_quick_update=True)
     act = rec.activity_schedule('mail.mail_activity_data_todo', date_deadline=args['date_deadline'], summary=args.get('summary'), user_id=user_id)
     _note(rec, args)
     return {'id': act.id}
@@ -210,10 +214,20 @@ class ToolRefused(Exception):
         self.code = code
 
 
+def _post(record, body):
+    """An internal note on the record. Hadir's own users have no email address, and Odoo 16-18 refuse a message whose
+    sender has none: the company's address, else Hadir Chat's, is given as the sender."""
+    env = record.env
+    kwargs = {}
+    if not env.user.partner_id.email:
+        kwargs['email_from'] = env.company.partner_id.email_formatted or 'Hadir Chat <noreply@hadir.chat>'
+    return record.message_post(body=body, message_type='comment', subtype_xmlid='mail.mt_note', **kwargs)
+
+
 def _note(record, args):
     """The engine's audit note («تمّت من حاضر بواسطة <الاسم>», contract v4.1 §2), posted on the record."""
     if args.get('note') and hasattr(record, 'message_post'):
-        record.message_post(body=str(args['note'])[:500], message_type='comment', subtype_xmlid='mail.mt_note')
+        _post(record, str(args['note'])[:500])
 
 
 def _hold_stock(env, args):
@@ -260,10 +274,14 @@ def _record_payment(env, args):
     from ..models.hadir_money import HadirRefused, record_payment
     # Owner, 2026-12-31: reading an invoice is not enough to mark it paid. The employee's own Odoo user needs the
     # Invoicing / Billing rights (account.group_account_invoice, or any group that implies it).
-    if _is_hadir_user(env):
-        # Hadir's own user never gets Billing (it posts through hadir_money): Hadir's «write» right decides, which
-        # Hadir gives only to employees allowed to write (owner, 2027-01-02).
-        if 'erp_write' not in set((_pairing(env)._param('rights') or '').split(',')):
+    pairing = _pairing(env)
+    if env.uid == int(pairing._param('ai_user_id') or 0):
+        # The «حاضر AI» user is read-only: it never records a payment, whatever is switched on (owner, 2027-01-02).
+        raise ToolRefused('not_allowed', 'The Hadir AI user only reads; it cannot record a payment.')
+    if env.uid == int(pairing._param('bot_user_id') or 0):
+        # Hadir's automation user never gets Billing (it posts through hadir_money): Hadir's «write» right decides,
+        # which Hadir gives only to employees allowed to write (owner, 2027-01-02).
+        if 'erp_write' not in set((pairing._param('rights') or '').split(',')):
             raise ToolRefused('right_missing', 'Hadir Chat has not turned on writing to Odoo for this database.')
     elif not env.user.has_group('account.group_account_invoice'):
         raise ToolRefused('not_allowed', 'Recording a payment needs Odoo\'s Invoicing (Billing) rights on your own Odoo user. '
