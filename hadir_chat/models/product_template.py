@@ -5,6 +5,7 @@ shop page to take it from, so the module hands it over. Only the image: never a 
 import base64
 
 from odoo import _, api, models
+from odoo.tools import html2plaintext
 from odoo.exceptions import AccessError
 
 SIZES = (128, 256, 512, 1024)
@@ -27,6 +28,35 @@ def _company_domain(user):
     """Products of no company or of one the technical user belongs to (the companies this pairing connects): the
     superuser reads below would otherwise skip Odoo's multi-company rules (Session 4, 2026-12-31)."""
     return ['|', ('company_id', '=', False), ('company_id', 'in', user.company_ids.ids)]
+
+def _storable(template):
+    """Odoo counts its stock: «Storable» (16/17 detailed_type 'product', 18+ is_storable)."""
+    if 'is_storable' in template._fields:
+        return bool(template.is_storable)
+    return getattr(template, 'detailed_type', getattr(template, 'type', '')) == 'product'
+
+
+def _description(template):
+    text = template.description_sale or ''
+    if not text.strip() and 'website_description' in template._fields:
+        text = html2plaintext(template.website_description or '')
+    return ' '.join(str(text).split())[:2000]
+
+
+def _details(template):
+    lines = template.attribute_line_ids.filtered(lambda line: line.attribute_id.create_variant != 'no_variant')
+    options = [{'name': line.attribute_id.name, 'values': line.value_ids.mapped('name')} for line in lines]
+    currency = template.currency_id or template.env.company.currency_id
+    counted = _storable(template) and 'qty_available' in template.product_variant_ids._fields
+    variants = []
+    for variant in template.product_variant_ids[:200]:
+        values = {v.attribute_id.name: v.name for v in variant.product_template_attribute_value_ids
+                  if v.attribute_id.create_variant != 'no_variant'}
+        variants.append({'id': variant.id, 'values': values,
+                         'price': '%.*f' % (currency.decimal_places, variant.lst_price), 'currency': currency.name,
+                         'stock': variant.qty_available if counted else None, 'sku': variant.default_code or None})
+    return {'description': _description(template), 'options': options, 'variants': variants}
+
 
 
 def _pos_helpers(env):
@@ -95,6 +125,23 @@ class ProductTemplate(models.Model):
             counted = value is True or value == 'product'
             out[str(product.id)] = float(product.qty_available) if counted and 'qty_available' in product._fields else None
         return out
+
+    @api.model
+    def hadir_product_details(self, template_ids=None):
+        """What «حاضر AI» says about sizes, colours and stock (contract v6.9, owner 2027-01-02), read-only:
+        {"<template_id>": {description, options: [{name, values}], variants: [{id, values: {option: value}, price,
+        currency, stock, sku}]}}. At most 50 templates and 200 variants each; a template that is missing, archived or
+        not for sale is left out. description: the sale description, else the website one, as plain text (≤ 2000).
+        price: the variant's sale price with its extras, in the company currency, as text; stock: on hand, or None
+        when Odoo does not count it. Never a cost or a buying price. Hadir's AI or automation user only."""
+        user = self.env.user
+        if not (user.has_group('hadir_chat.group_hadir_ai_read') or user.has_group('hadir_chat.group_hadir_automation')):
+            raise AccessError(_('Only Hadir Chat may ask for this.'))
+        ids = [int(i) for i in (template_ids or [])][:50]
+        if not ids:
+            return {}
+        rows = self.sudo().search([('id', 'in', ids), ('sale_ok', '=', True), ('active', '=', True)] + _company_domain(user))
+        return {str(t.id): _details(t) for t in rows}
 
     @api.model
     def hadir_unpublished(self, query=None, ids=None, limit=10):
