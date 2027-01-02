@@ -121,12 +121,14 @@ def _activities(env, args):
 def _create_quotation(env, args):
     order = env['sale.order'].create({'partner_id': int(args['partner_id']),
                                       'order_line': [(0, 0, {'product_id': int(l['product_id']), 'product_uom_qty': float(l.get('qty') or 1)}) for l in args.get('lines') or []]})
+    _note(order, args)
     return {'id': order.id, 'ref': order.name, 'total': _money(order.amount_total, order.currency_id)}
 
 
 def _confirm(env, args):
     o = env['sale.order'].browse(int(args['order_id'])).exists()
     o.action_confirm()
+    _note(o, args)
     return {'id': o.id, 'state': o.state}
 
 
@@ -135,6 +137,7 @@ def _cancel(env, args):
     o.with_context(disable_cancel_warning=True)._action_cancel()
     if args.get('reason'):
         o.message_post(body=args['reason'])
+    _note(o, args)
     return {'id': o.id, 'state': o.state}
 
 
@@ -147,19 +150,40 @@ def _create_lead(env, args):
     if args.get('expected_revenue_minor') is not None:
         vals['expected_revenue'] = int(args['expected_revenue_minor']) / (10 ** env.company.currency_id.decimal_places)
     lead = env['crm.lead'].create(vals)
+    _note(lead, args)
     return {'id': lead.id}
 
 
 def _log_note(env, args):
     rec = env[args['res_model']].browse(int(args['res_id'])).exists()
-    msg = rec.message_post(body=args['body'], message_type='comment', subtype_xmlid='mail.mt_note')
+    # The employee's name with the note itself (one message, not two).
+    body = str(args['body']) + (f"\n\n{str(args['note'])[:500]}" if args.get('note') else '')
+    msg = rec.message_post(body=body, message_type='comment', subtype_xmlid='mail.mt_note')
     return {'id': msg.id}
 
 
 def _schedule(env, args):
     rec = env[args['res_model']].browse(int(args['res_id'])).exists()
-    act = rec.activity_schedule('mail.mail_activity_data_todo', date_deadline=args['date_deadline'], summary=args.get('summary'), user_id=env.uid)
+    user_id = env.uid
+    if _is_hadir_user(env):
+        # Run by Hadir's own user, the follow-up would be nobody's: it goes to the employee's linked Odoo user
+        # (staff_user_id, sent by Hadir), or it is refused (owner, 2027-01-02).
+        staff = env['res.users'].sudo().browse(int(args.get('staff_user_id') or 0)).exists()
+        if not staff or not staff.active or staff.share or staff.id in _pairing(env)._technical_ids():
+            raise ToolRefused('no_linked_user', 'Link your Hadir account to your Odoo user first: the follow-up is assigned to that user.')
+        user_id = staff.id
+    act = rec.activity_schedule('mail.mail_activity_data_todo', date_deadline=args['date_deadline'], summary=args.get('summary'), user_id=user_id)
+    _note(rec, args)
     return {'id': act.id}
+
+
+def _pairing(env):
+    return env['hadir.pairing'].sudo()
+
+
+def _is_hadir_user(env):
+    """The caller is one of the module's own users (contract v4.1: staff act through the connection, not their own key)."""
+    return env.uid in _pairing(env)._technical_ids()
 
 
 def _schema(props, required=()):
@@ -225,7 +249,12 @@ def _record_payment(env, args):
     from ..models.hadir_money import HadirRefused, record_payment
     # Owner, 2026-12-31: reading an invoice is not enough to mark it paid. The employee's own Odoo user needs the
     # Invoicing / Billing rights (account.group_account_invoice, or any group that implies it).
-    if not env.user.has_group('account.group_account_invoice'):
+    if _is_hadir_user(env):
+        # Hadir's own user never gets Billing (it posts through hadir_money): Hadir's «write» right decides, which
+        # Hadir gives only to employees allowed to write (owner, 2027-01-02).
+        if 'erp_write' not in set((_pairing(env)._param('rights') or '').split(',')):
+            raise ToolRefused('right_missing', 'Hadir Chat has not turned on writing to Odoo for this database.')
+    elif not env.user.has_group('account.group_account_invoice'):
         raise ToolRefused('not_allowed', 'Recording a payment needs Odoo\'s Invoicing (Billing) rights on your own Odoo user. '
                                          'Ask an administrator to give them to you in Odoo, then try again.')
     try:
@@ -281,11 +310,11 @@ TOOLS = {
     'odoo.list_quotations': (_quotations, 'read', 'A customer\'s open quotations', _schema({'partner_id': INT}, ['partner_id'])),
     'odoo.list_leads': (_leads, 'read', 'CRM leads', _schema({'partner_id': INT, 'stage': STR})),
     'odoo.list_activities': (_activities, 'read', 'Activities on a record', _schema({'res_model': STR, 'res_id': INT}, ['res_model', 'res_id'])),
-    'odoo.create_quotation': (_create_quotation, 'write', 'Create a quotation', _schema({'partner_id': INT, 'lines': {'type': 'array', 'items': _schema({'product_id': INT, 'qty': {'type': 'number'}}, ['product_id'])}}, ['partner_id', 'lines'])),
-    'odoo.confirm_order': (_confirm, 'write', 'Confirm a quotation into an order', _schema({'order_id': INT}, ['order_id'])),
-    'odoo.cancel_order': (_cancel, 'write', 'Cancel an order', _schema({'order_id': INT, 'reason': STR}, ['order_id', 'reason'])),
-    'odoo.create_lead': (_create_lead, 'write', 'Create a CRM lead', _schema({'name': STR, 'partner_id': INT, 'phone': STR, 'email': STR, 'expected_revenue_minor': INT, 'currency': STR}, ['name'])),
-    'odoo.log_note': (_log_note, 'write', 'Log an internal note on a record', _schema({'res_model': STR, 'res_id': INT, 'body': STR}, ['res_model', 'res_id', 'body'])),
+    'odoo.create_quotation': (_create_quotation, 'write', 'Create a quotation', _schema({'partner_id': INT, 'note': STR, 'lines': {'type': 'array', 'items': _schema({'product_id': INT, 'qty': {'type': 'number'}}, ['product_id'])}}, ['partner_id', 'lines'])),
+    'odoo.confirm_order': (_confirm, 'write', 'Confirm a quotation into an order', _schema({'order_id': INT, 'note': STR}, ['order_id'])),
+    'odoo.cancel_order': (_cancel, 'write', 'Cancel an order', _schema({'order_id': INT, 'reason': STR, 'note': STR}, ['order_id', 'reason'])),
+    'odoo.create_lead': (_create_lead, 'write', 'Create a CRM lead', _schema({'name': STR, 'partner_id': INT, 'phone': STR, 'email': STR, 'expected_revenue_minor': INT, 'currency': STR, 'note': STR}, ['name'])),
+    'odoo.log_note': (_log_note, 'write', 'Log an internal note on a record', _schema({'res_model': STR, 'res_id': INT, 'body': STR, 'note': STR}, ['res_model', 'res_id', 'body'])),
     'odoo.hold_stock': (_hold_stock, 'write', 'Staff (confirmed in Hadir): reserve the stock of a sales order',
                         _schema({'order_id': INT, 'idempotency_key': STR, 'note': STR}, ['order_id', 'idempotency_key'])),
     'odoo.confirm_delivery': (_confirm_delivery, 'write', 'Staff (confirmed in Hadir): validate the delivery of an order',
@@ -296,7 +325,7 @@ TOOLS = {
                                      'idempotency_key': STR, 'note': STR}, ['invoice_id', 'amount_minor', 'currency', 'currency_digits', 'idempotency_key'])),
     'odoo.create_customer': (_create_customer, 'write', 'Staff (confirmed in Hadir): create a customer',
                              _schema({'name': STR, 'phone': STR, 'email': STR, 'idempotency_key': STR, 'note': STR}, ['name', 'idempotency_key'])),
-    'odoo.schedule_activity': (_schedule, 'write', 'Schedule an activity on a record', _schema({'res_model': STR, 'res_id': INT, 'summary': STR, 'date_deadline': STR}, ['res_model', 'res_id', 'summary', 'date_deadline'])),
+    'odoo.schedule_activity': (_schedule, 'write', 'Schedule an activity on a record', _schema({'res_model': STR, 'res_id': INT, 'summary': STR, 'date_deadline': STR, 'staff_user_id': INT, 'note': STR}, ['res_model', 'res_id', 'summary', 'date_deadline'])),
 }
 
 
