@@ -70,3 +70,17 @@ class TestStaffWrites(TransactionCase):
         self.assertIn(NOTE, ' '.join(order.message_ids.mapped('body')))
         m._confirm(self.env, {'order_id': order.id, 'note': NOTE + ' (confirm)'})
         self.assertIn(NOTE + ' (confirm)', ' '.join(order.message_ids.mapped('body')))
+
+    def test_customer_search_returns_customers_only(self):
+        tag = 'Rank Probe (made up)'
+        customer = self.env['res.partner'].create({'name': tag + ' customer', 'customer_rank': 1})
+        person = self.env['res.partner'].create({'name': tag + ' person', 'parent_id': customer.id})
+        supplier = self.env['res.partner'].create({'name': tag + ' supplier', 'supplier_rank': 1})
+        staff = self.employee.partner_id
+        staff.write({'name': tag + ' staff', 'customer_rank': 1})
+        names = {row['name'] for row in m._partners(self.env, {'query': tag})}
+        self.assertEqual(names, {customer.name, person.name})
+        self.assertEqual(m._partner_summary(self.env, {'partner_id': supplier.id}), {'error': 'not_found'})
+        self.assertEqual(m._partner_summary(self.env, {'partner_id': staff.id}), {'error': 'not_found'})
+        self.assertEqual(m._partner_summary(self.env, {'partner_id': customer.id})['id'], customer.id)
+
