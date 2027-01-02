@@ -120,3 +120,23 @@ class TestHadirFacts(TransactionCase):
             self.assertIn('الشحن خلال يومين', mine['body_text'])
             self.assertFalse(mine['deleted'])
             self.assertTrue(all(len(body['pages']) <= 50 for _m, _p, body in client.calls))
+
+    def test_the_first_scan_sends_every_page_not_only_the_first_step(self):
+        """Owner, 2027-01-02: the first scan goes on until every page is sent (it stopped at 500). Pages made in one
+        transaction share one write_date: none is skipped between two steps."""
+        if 'website.page' not in self.env:
+            return
+        made = [self._page('صفحة %d' % n, '/s1-scan-%d' % n) for n in range(5)]
+        client = _Client()
+        with patch('odoo.addons.hadir_chat.models.hadir_facts.PAGES_PER_STEP', 2), \
+                patch.object(type(self.pairing), '_client', lambda _self: client):
+            self.pairing._push_pages()
+            rows = self._rows(client)
+            for page in made:
+                self.assertIn('website.page:%d' % page.id, rows)
+                self.assertFalse(rows['website.page:%d' % page.id]['deleted'])
+            client.calls.clear()
+            self.pairing._push_pages()
+            self.assertFalse([row for row in self._rows(client) if row.startswith('website.page:') and
+                              int(row.split(':')[1]) in [page.id for page in made]], 'nothing new: nothing sent again')
+

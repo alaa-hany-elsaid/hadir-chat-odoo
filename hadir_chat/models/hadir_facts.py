@@ -25,6 +25,8 @@ _logger = logging.getLogger(__name__)
 
 PAGE_BATCH = 50
 PAGE_TEXT = 20000
+# One scan reads the pages in steps of this many, until every changed page is sent (owner, 2027-01-02).
+PAGES_PER_STEP = 500
 PAGE_BYTES = 1_500_000
 
 
@@ -164,25 +166,42 @@ class HadirPairingFacts(models.AbstractModel):
 
     @api.model
     def _push_pages(self):
+        """Every page changed since the last scan, in steps of PAGES_PER_STEP, until none is left: the first scan sends
+        every page, not only the first 500 (owner, 2027-01-02). Pages not for every visitor go as «forget it» only
+        (_page_row). A step that Hadir does not take stops the scan, and the next heartbeat starts it again from the
+        same point (Hadir keeps the last copy of each page, so a page sent twice changes nothing)."""
         Page = self._website_pages()
         if Page is None or not self._is_paired():
             return 0
         since = self._param('pages_pushed_at')
         now = fields.Datetime.now()
-        domain = [('write_date', '>', since)] if since else []
+        changed = [('write_date', '>', since)] if since else []
         if since and 'date_publish' in Page._fields:
             # A page scheduled earlier that became public since the last push, without any write.
-            domain = ['|'] + domain + ['&', ('date_publish', '>', since), ('date_publish', '<=', now)]
-        pages = Page.sudo().with_context(active_test=False).search(domain, order='write_date, id', limit=500)
-        if not pages:
-            return 0
-        try:
-            self._send_pages([self._page_row(page) for page in pages])
-        except Exception as e:  # noqa: BLE001 -- Hadir not ready or unreachable: the next heartbeat tries again
-            _logger.info('Hadir Chat: website pages not sent yet (%s)', type(e).__name__)
-            return 0
-        self._set('pages_pushed_at', max(pages.mapped('write_date') + [now]).strftime('%Y-%m-%d %H:%M:%S'))
-        return len(pages)
+            changed = ['|'] + changed + ['&', ('date_publish', '>', since), ('date_publish', '<=', now)]
+        Pages = Page.sudo().with_context(active_test=False)
+        sent, after, newest = 0, None, []
+        while True:
+            # After the last page of the step before, by (write_date, id): pages that share a write_date are never skipped.
+            domain = changed + (['|', ('write_date', '>', after[0]), '&', ('write_date', '=', after[0]), ('id', '>', after[1])]
+                                if after else [])
+            pages = Pages.search(domain, order='write_date, id', limit=PAGES_PER_STEP)
+            if not pages:
+                break
+            try:
+                self._send_pages([self._page_row(page) for page in pages])
+            except Exception as e:  # noqa: BLE001 -- Hadir not ready or unreachable: the next heartbeat starts again
+                _logger.info('Hadir Chat: website pages not sent yet (%s)', type(e).__name__)
+                return sent
+            sent += len(pages)
+            newest += [date for date in pages.mapped('write_date') if date]
+            last = pages[-1]
+            after = (last.write_date, last.id)
+            if len(pages) < PAGES_PER_STEP:
+                break
+        if sent:
+            self._set('pages_pushed_at', max(newest + [now]).strftime('%Y-%m-%d %H:%M:%S'))
+        return sent
 
     @api.model
     def _push_learning(self):
