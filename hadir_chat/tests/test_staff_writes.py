@@ -94,3 +94,11 @@ class TestStaffWrites(TransactionCase):
         self.assertEqual(m._partner_summary(self.env, {'partner_id': staff.id}), {'error': 'not_found'})
         self.assertEqual(m._partner_summary(self.env, {'partner_id': customer.id})['id'], customer.id)
 
+    def test_a_summary_names_the_customer_so_hadir_can_hide_a_secret_one(self):
+        secret = self.env['res.partner'].create({'name': 'Secret Probe (made up)', 'customer_rank': 1,
+                                                 'phone': '+966500000999', 'email': 'secret-probe@example.com'})
+        answer = m._partner_summary(self.env, {'partner_id': secret.id})
+        self.assertEqual((answer['phone'], answer['email']), ('+966500000999', 'secret-probe@example.com'))
+        found = m._partners(self.env, {'query': 'Secret Probe'})
+        self.assertTrue(found and all('phone' in row and 'email' in row for row in found))
+
