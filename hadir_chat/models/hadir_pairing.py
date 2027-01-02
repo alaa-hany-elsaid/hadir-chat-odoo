@@ -492,7 +492,7 @@ class HadirPairing(models.AbstractModel):
 
     @api.model
     def _widget_identity(self, user):
-        """A signed-in portal / website user as contract v6's store customer: «odoo:<commercial partner id>», signed HERE
+        """A signed-in portal / website user as contract v6's store customer: «odoo:<database>:<company>:<person>» (v6.8), signed HERE
         with the channel's identity secret (never sent to the browser). None for a visitor, or while the chat is off.
         Name and email are for the team only; no phone number."""
         params = self.env['ir.config_parameter'].sudo()
@@ -501,8 +501,11 @@ class HadirPairing(models.AbstractModel):
         secret = self._param('widget_identity_secret')
         if not user or user._is_public() or not secret:
             return None
-        partner = user.partner_id.commercial_partner_id or user.partner_id
-        identifier = f'odoo:{partner.id}'
+        person = user.partner_id
+        company = person.commercial_partner_id or person
+        # Contract v6.8: odoo:<database>:<company>:<person>, each part percent-encoded on its own (RFC 3986), so two
+        # databases, and two people of one company, never share an identity.
+        identifier = 'odoo:' + ':'.join(quote(str(part), safe='') for part in (self.env.cr.dbname, company.id, person.id))
         return {'identifier': identifier,
                 'identifier_hash': hmac.new(secret.encode(), identifier.encode(), hashlib.sha256).hexdigest(),
                 'name': user.partner_id.name or '', 'email': user.partner_id.email or ''}
