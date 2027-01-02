@@ -1507,3 +1507,9 @@ msgstr "قناة للإرسال عبر حاضر شات"
 #: model:ir.model,name:hadir_chat.model_hadir_send_message_template
 msgid "A WhatsApp template to send through Hadir Chat"
 msgstr "قالب واتساب للإرسال عبر حاضر شات"
+
+#. module: hadir_chat
+#. odoo-python
+#: code:addons/hadir_chat/models/hadir_money.py:0
+msgid "Reversed by Hadir Chat (Odoo does not let this payment be cancelled)."
+msgstr "عكسه حاضر شات بقيد عكسي (لا يسمح Odoo بإلغاء هذه الدفعة)."
