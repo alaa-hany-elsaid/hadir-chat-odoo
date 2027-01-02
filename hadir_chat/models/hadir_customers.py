@@ -52,19 +52,28 @@ class HadirCustomersPage(models.Model):
         if not (user.has_group('hadir_chat.group_hadir_ai_read') or user.has_group('hadir_chat.group_hadir_automation')):
             raise AccessError(_('Only Hadir Chat may ask for this.'))
         size = max(1, min(int(limit or MAX_PAGE), MAX_PAGE))
-        domain = ['|', ('customer_rank', '>', 0), ('commercial_partner_id.customer_rank', '>', 0),
-                  ('id', 'not in', self._hadir_not_customers())]
+        # SQL, not a domain: the ORM rounds a datetime in a domain to the second, and write_date carries microseconds
+        # (Odoo 18 stamps the transaction time), so a rounded cursor would match the same customers again.
+        where = ['p.active', '(p.customer_rank > 0 OR c.customer_rank > 0)', 'NOT (p.id = ANY(%s))']
+        params = [self._hadir_not_customers()]
         if 'private' in dict(self._fields['type'].selection):
-            domain.append(('type', '!=', 'private'))
+            where.append("COALESCE(p.type, '') != 'private'")
         since = _since(updated_since)
         if since:
-            domain.append(('write_date', '>=', since))
+            where.append('p.write_date >= %s')
+            params.append(since)
         if cursor:
             stamp, _sep, last_id = str(cursor).rpartition('|')
-            after = _since(stamp)
-            domain += ['|', ('write_date', '>', after), '&', ('write_date', '=', after), ('id', '>', int(last_id))]
-        partners = self.sudo().search(domain, order='write_date asc, id asc', limit=size + 1)
-        page, more = partners[:size], len(partners) > size
+            where.append('(p.write_date, p.id) > (%s, %s)')
+            params += [_since(stamp), int(last_id)]
+        self.env.flush_all()
+        self.env.cr.execute(
+            'SELECT p.id, p.write_date FROM res_partner p LEFT JOIN res_partner c ON c.id = p.commercial_partner_id WHERE '
+            + ' AND '.join(where) + ' ORDER BY p.write_date, p.id LIMIT %s', params + [size + 1])
+        rows = self.env.cr.fetchall()
+        more = len(rows) > size
+        rows = rows[:size]
+        page = self.sudo().browse([row[0] for row in rows])
         has_mobile = 'mobile' in self._fields
         customers = []
         for partner in page:
@@ -78,7 +87,7 @@ class HadirCustomersPage(models.Model):
                 'company_name': company.name if company and company != partner else None,
                 'updated_at': _iso(partner.write_date),
             })
-        last = page[-1:] if more else None
+        # The exact time of the last row, from the database, microseconds kept: a rounded one would match the same
+        # customers again.
         return {'customers': customers,
-                # The exact time, microseconds kept: a rounded one would match the same customers again.
-                'next_cursor': '%s|%d' % (last.write_date.isoformat(), last.id) if last else None}
+                'next_cursor': '%s|%d' % (rows[-1][1].isoformat(), rows[-1][0]) if more else None}
