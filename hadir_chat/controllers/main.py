@@ -68,7 +68,11 @@ def _partner_summary(env, args):
     overdue = env['account.move'].search([('partner_id', 'child_of', p.commercial_partner_id.id), ('move_type', '=', 'out_invoice'),
                                           ('state', '=', 'posted'), ('payment_state', 'not in', ('paid', 'in_payment', 'reversed')),
                                           ('invoice_date_due', '<', time.strftime('%Y-%m-%d'))])
-    return {'id': p.id, 'name': p.name, 'balance': _money(p.credit - p.debit, cur),
+    # The customer's own phone and e-mail: Hadir hides a customer marked secret by them, in a summary as in a
+    # search (owner, 2027-01-02).
+    return {'id': p.id, 'name': p.name, 'phone': p.phone or None, 'email': p.email or None,
+            'mobile': (p.mobile or None) if 'mobile' in p._fields else None,
+            'balance': _money(p.credit - p.debit, cur),
             'overdue': _money(sum(overdue.mapped('amount_residual')), cur),
             'last_orders': [{'id': o.id, 'ref': o.name, 'state': o.state, 'total': _money(o.amount_total, o.currency_id), 'date': _iso(o.date_order)} for o in orders]}
 
