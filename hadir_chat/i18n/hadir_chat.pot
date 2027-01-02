@@ -1556,3 +1556,8 @@ msgstr ""
 #: code:addons/hadir_chat/models/hadir_money.py:0
 msgid "Reversed by Hadir Chat (Odoo does not let this payment be cancelled)."
 msgstr ""
+
+#. module: hadir_chat
+#: model:ir.model.fields,field_description:hadir_chat.field_hadir_send_message_channel__name
+msgid "Channel"
+msgstr ""
