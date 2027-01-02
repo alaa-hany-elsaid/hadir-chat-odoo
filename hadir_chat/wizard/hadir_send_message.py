@@ -28,7 +28,7 @@ class HadirSendMessageChannel(models.TransientModel):
     sequence = fields.Integer()
     key = fields.Char()
     inbox_id = fields.Integer()
-    name = fields.Char()
+    name = fields.Char(string='Channel')
     state = fields.Selection([('ok', 'Ready'), ('needs_template', 'Needs a template'), ('disabled', 'Not available')])
     reason_text = fields.Char(string='Why')
     needs_template = fields.Boolean()
