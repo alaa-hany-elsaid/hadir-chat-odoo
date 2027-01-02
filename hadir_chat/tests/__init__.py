@@ -5,3 +5,5 @@ from . import test_facts
 from . import test_send_message
 from . import test_identity
 from . import test_undo
+from . import test_staff_writes
+from . import test_product_details
